@@ -226,6 +226,27 @@ export default function Panels({ name }: { name: Panel }) {
               {settings}
             </div>
             <div className="sep" />
+            {import.meta.env.MODE === 'showcase' && (
+              <div className="wrap g16 text-sm">
+                <a className="link" href="./case.html" target="_blank" rel="noreferrer">
+                  项目说明与操作示例 ↗
+                </a>
+                <a
+                  className="link"
+                  href="https://github.com/qq18380389890-glitch/xiaozhi-collab"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  GitHub 仓库 ↗
+                </a>
+                <a className="link" href="./downloads/xiaozhi-source.zip" download>
+                  下载项目源码
+                </a>
+                <a className="link" href="./downloads/xiaozhi-offline.zip" download>
+                  下载离线版
+                </a>
+              </div>
+            )}
             <h4 className="section-label">演示数据</h4>
             <p className="secondary text-sm">
               人物与项目内容均为示例。
@@ -241,7 +262,7 @@ export default function Panels({ name }: { name: Panel }) {
               >
                 重置演示数据
               </Button>
-              {location.protocol !== 'file:' && (
+              {location.protocol !== 'file:' && import.meta.env.VITE_LOCAL_DEMO !== '1' && (
                 <Button
                   variant="text"
                   onClick={() => {

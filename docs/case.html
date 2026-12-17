@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f8ff" />
+    <meta
+      name="description"
+      content="小智协同项目案例。从工作台上的一次 UI 验收出发，体验管线下发、批量调整、版本和人力排期。包含 React 与 TypeScript 源码和离线演示。"
+    />
+    <title>小智协同 · 从线下管线到项目工作台</title>
+    <link rel="icon" href="./project.png" />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172b49;
+        --blue: #145ce0;
+        --sub: #50617b;
+        --line: #dce4f0;
+        --size: 1200px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: #fff;
+        font:
+          16px/1.8 'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--blue);
+        text-decoration: none;
+        text-underline-offset: 5px;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      :focus-visible {
+        outline: 3px solid #1478ea;
+        outline-offset: 5px;
+      }
+      figure,
+      p,
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-weight: 650;
+        line-height: 1.35;
+        text-wrap: balance;
+      }
+      p {
+        color: var(--sub);
+      }
+      img {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .wrap {
+        width: min(var(--size), 90%);
+        margin: auto;
+      }
+      nav,
+      .line,
+      .links,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+      nav,
+      .line {
+        justify-content: space-between;
+      }
+      .brand {
+        font-size: 19px;
+        font-weight: 660;
+        color: var(--ink);
+        gap: 10px;
+      }
+      .brand img {
+        width: 26px;
+        height: 26px;
+      }
+      nav {
+        height: 74px;
+        font-size: 14px;
+      }
+      .navLink {
+        color: var(--sub);
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        background: #1964e9;
+        color: white;
+        padding: 10px 21px;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 550;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .cta:hover {
+        background: #134cc7;
+        text-decoration: none;
+      }
+      nav .cta {
+        padding: 7px 16px;
+        font-size: 14px;
+      }
+      .links {
+        flex-wrap: wrap;
+        row-gap: 14px;
+      }
+      .arrow {
+        font-size: 1.1em;
+        line-height: 1;
+      }
+      .intro {
+        background: linear-gradient(110deg, #f5f9ff 4%, #eef5ff 56%, #deebff);
+        border-block: 1px solid #e4edfb;
+        overflow: hidden;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 41fr 59fr;
+        align-items: center;
+        gap: 4%;
+        padding-block: clamp(58px, 6vw, 90px);
+      }
+      .kicker {
+        color: var(--blue);
+        font-size: 14px;
+        letter-spacing: 0.1em;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .kicker:before {
+        content: '';
+        width: 24px;
+        height: 2px;
+        background: currentColor;
+      }
+      h1 {
+        font-size: clamp(40px, 4.4vw, 65px);
+        line-height: 1.23;
+        letter-spacing: -0.035em;
+        margin: 20px 0;
+      }
+      h1 span {
+        color: var(--blue);
+      }
+      .hero p {
+        max-width: 26em;
+        line-height: 1.9;
+      }
+      .hero .links {
+        margin-top: 30px;
+        font-size: 15px;
+      }
+      .hero-shot {
+        display: block;
+        position: relative;
+        aspect-ratio: 1.49;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid #d3deef;
+        box-shadow:
+          0 18px 42px -18px #25477b50,
+          0 4px 12px #25477b08;
+        background: white;
+      }
+      .hero-shot img {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 192%;
+      }
+      .hero figcaption {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 14px;
+        font-size: 13px;
+        color: #536b8c;
+      }
+      .facts {
+        padding-block: 28px;
+        display: grid;
+        grid-template-columns: 1fr 1.3fr 1.5fr;
+        gap: 4%;
+        border-bottom: 1px solid var(--line);
+        font-size: 15px;
+      }
+      .facts b {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        color: #697991;
+        margin-bottom: 4px;
+      }
+      .lead {
+        padding-top: 68px;
+      }
+      h2 {
+        font-size: clamp(26px, 2.3vw, 35px);
+        margin: 10px 0 14px;
+        letter-spacing: -0.02em;
+      }
+      .lead p {
+        max-width: 49em;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 1.65fr 1fr;
+        gap: 6%;
+        align-items: center;
+        padding: 54px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .full {
+        display: block;
+        overflow: hidden;
+        border-radius: 9px;
+        border: 1px solid #d6dce7;
+        box-shadow: 0 6px 20px #172b490b;
+      }
+      .full:hover,
+      .hero-shot:hover {
+        outline: 2px solid #94baff;
+      }
+      .number {
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        font-weight: 600;
+        color: var(--blue);
+      }
+      h3 {
+        font-size: clamp(21px, 1.85vw, 27px);
+        margin: 12px 0 16px;
+      }
+      article p + p {
+        margin-top: 12px;
+      }
+      article .links {
+        font-size: 15px;
+        font-weight: 550;
+        margin-top: 22px;
+      }
+      .devices {
+        display: grid;
+        grid-template-columns: 1.25fr 0.95fr;
+        align-items: center;
+        gap: 6%;
+        padding: 64px 0;
+      }
+      .mobile {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4%;
+      }
+      .devices p {
+        margin: 12px 0;
+      }
+      .devices a {
+        font-size: 15px;
+      }
+      .handoff {
+        background: #f3f7ff;
+        border-block: 1px solid #e4ecfa;
+        padding: 56px 0;
+      }
+      .handoff .line {
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .handoff p {
+        max-width: 44em;
+        font-size: 15px;
+      }
+      .handoff .links {
+        margin-top: 18px;
+      }
+      .handoff small {
+        display: block;
+        color: var(--sub);
+        font-size: 14px;
+        margin-top: 18px;
+      }
+      footer {
+        padding: 24px 0;
+        font-size: 14px;
+        color: #5f718e;
+      }
+      @media (max-width: 980px) {
+        .hero {
+          padding: 46px 0;
+          grid-template-columns: 40fr 60fr;
+        }
+        article {
+          gap: 4%;
+          grid-template-columns: 1.25fr 1fr;
+        }
+        article p,
+        .hero p,
+        .devices p {
+          font-size: 15px;
+        }
+        .hero .links,
+        .links {
+          column-gap: 16px;
+        }
+        .hero .cta {
+          padding: 9px 17px;
+        }
+        .devices {
+          grid-template-columns: 1.1fr 1fr;
+        }
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          width: calc(100% - 40px);
+          max-width: 580px;
+        }
+        nav {
+          height: 62px;
+          gap: 10px;
+        }
+        nav .cta {
+          padding: 6px 11px;
+          gap: 6px;
+        }
+        nav .navLink:first-child {
+          display: none;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 7px;
+        }
+        .brand img {
+          width: 22px;
+          height: 22px;
+        }
+        .hero,
+        .devices,
+        article {
+          grid-template-columns: 1fr;
+          gap: 26px;
+          padding: 36px 0;
+        }
+        h1 {
+          font-size: clamp(38px, 9vw, 50px);
+          margin: 14px 0;
+        }
+        .hero .links {
+          margin-top: 20px;
+        }
+        .hero figcaption {
+          font-size: 12px;
+          flex-wrap: wrap;
+          gap: 5px;
+        }
+        .facts {
+          grid-template-columns: 1fr;
+          gap: 10px;
+          padding: 22px 0;
+          font-size: 14px;
+        }
+        .facts b {
+          display: inline-block;
+          width: 78px;
+          margin: 0;
+        }
+        .lead {
+          padding-top: 36px;
+        }
+        .lead p {
+          font-size: 15px;
+        }
+        article .full,
+        .mobile {
+          grid-row: 2;
+        }
+        article .links {
+          margin-top: 13px;
+        }
+        h3 {
+          margin: 6px 0 12px;
+        }
+        .handoff {
+          padding: 34px 0;
+        }
+        .handoff .line {
+          gap: 4px;
+        }
+        .handoff .links {
+          font-size: 14px;
+        }
+        footer {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 380px) {
+        nav .navLink {
+          display: none;
+        }
+        .facts b {
+          width: 66px;
+        }
+        .facts {
+          font-size: 13px;
+        }
+      }
+      @media print {
+        .brand,
+        .kicker,
+        h1 span {
+          color: #172b49;
+        }
+        nav .links,
+        .cta,
+        .arrow {
+          display: none;
+        }
+        article,
+        .devices,
+        .hero {
+          break-inside: avoid;
+          padding-block: 20px;
+        }
+        .full,
+        .hero-shot {
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="top" class="wrap">
+      <nav aria-label="项目导航">
+        <a class="brand" href="./#/workbench"><img src="./project.png" alt="" />小智协同</a>
+        <div class="links">
+          <a class="navLink" href="#flows">交互案例</a>
+          <a class="navLink" href="#code">源码下载</a>
+          <a class="cta" href="./#/workbench"
+            >打开工作台 <span aria-hidden="true" class="arrow">↗</span></a
+          >
+        </div>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div class="wrap hero">
+          <div>
+            <div class="kicker">小智协同 · 企业项目管理</div>
+            <h1>工单通过后，<br /><span>谁来接手？</span></h1>
+            <p>
+              在「小智生态」中，把团队沿用的线下管线搬到工作台。成员能看到待办、交付物和下一位负责人，项目负责人能追踪版本范围和排期。
+            </p>
+            <div class="links">
+              <a class="cta" href="./#/workbench?id=T32931"
+                >试一次 UI 验收 <span class="arrow" aria-hidden="true">↗</span></a
+              >
+              <a
+                href="https://github.com/qq18380389890-glitch/xiaozhi-collab"
+                target="_blank"
+                rel="noopener noreferrer"
+                >GitHub 源码 ↗</a
+              >
+            </div>
+          </div>
+          <figure>
+            <a
+              class="hero-shot"
+              href="./screens/detail.jpg"
+              target="_blank"
+              rel="noopener"
+              aria-label="查看工单详情完整截图，在新标签页打开"
+              ><img
+                src="./screens/detail.jpg"
+                alt="任务 T32931 的工作流程，验收节点前后分别是前端开发和发布就绪"
+                width="1920"
+                height="1080"
+            /></a>
+            <figcaption>
+              <span>T32931 · UI 验收 · 当前进度 25%</span
+              ><a href="./screens/detail.jpg" target="_blank" rel="noopener">查看完整截图 ↗</a>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+      <section class="wrap facts" aria-label="项目概况">
+        <div><b>设计职责</b>UX / UI 设计与交互流程</div>
+        <div><b>演示实现</b>React · TypeScript · Codex 辅助开发</div>
+        <div><b>体验范围</b>7 个业务模块 · 匿名独立空间 · 虚构数据</div>
+      </section>
+      <section class="wrap" id="flows" aria-labelledby="flowTitle">
+        <div class="lead">
+          <div class="kicker">关键交互</div>
+          <h2 id="flowTitle">从个人待办看到整个项目</h2>
+          <p>
+            先从一张工单完成验收，再切换到负责人的视角，检查下发、变更和排期。以下操作使用同一份演示数据，可从「帮助」恢复初始状态。点击截图可查看原尺寸。
+          </p>
+        </div>
+        <article>
+          <a class="full" href="./screens/home.jpg" target="_blank" rel="noopener"
+            ><img
+              src="./screens/home.jpg"
+              width="1920"
+              height="1080"
+              alt="工作台中的任务、缺陷、管线实例和反馈待办"
+              loading="lazy"
+          /></a>
+          <div>
+            <div class="number">01 / 工单流转</div>
+            <h3>验收时，保留上下文</h3>
+            <p>
+              从待办打开详情，左侧列表保留当前位置。流程图标出当前节点，确认窗口同时展示下一步和负责人，减少在不同视图之间来回查找。
+            </p>
+            <p>
+              打开 T32931，点「通过」，将本工单实际工时填为
+              2.5。提交后交给梁远负责「发布就绪」，任务进度从 25% 变为 50%，累计工时从 7 增至 9.5
+              小时。退回则必须填写原因。
+            </p>
+            <div class="links">
+              <a href="./#/workbench?id=T32931">打开待验收工单 ↗</a
+              ><a href="./#/bugs?sub=verify">查看缺陷回归 ↗</a>
+            </div>
+          </div>
+        </article>
+        <article>
+          <a class="full" href="./screens/pipeline.jpg" target="_blank" rel="noopener"
+            ><img
+              src="./screens/pipeline.jpg"
+              width="1920"
+              height="1080"
+              alt="管线按阶段和职能分行，展示并行节点和各自排期"
+              loading="lazy"
+          /></a>
+          <div>
+            <div class="number">02 / 管线下发</div>
+            <h3>把设计节点交到具体的人手里</h3>
+            <p>
+              项目负责人先看阶段，成员关心自己要交什么。横轴按阶段推进，纵轴按职能分行。同一职能同时开展的任务错开显示，避免遮盖。
+            </p>
+            <p>
+              在 R10697
+              的「需求确认」阶段选择「交互走查」，核对对接人后下发。同一任务会出现在任务列表和人力排期中，回到原节点可直接打开它。
+            </p>
+            <div class="links">
+              <a href="./#/pipelines?sub=R10697">试着下发任务 ↗</a
+              ><a href="./#/schedule">检查人力排期 ↗</a>
+            </div>
+          </div>
+        </article>
+        <article>
+          <a class="full" href="./screens/tasks.jpg" target="_blank" rel="noopener"
+            ><img
+              src="./screens/tasks.jpg"
+              width="1920"
+              height="1080"
+              alt="可使用条件筛选、分组、排序和保存视图的任务表"
+              loading="lazy"
+          /></a>
+          <div>
+            <div class="number">03 / 批量操作</div>
+            <h3>提交前看清哪些任务会变</h3>
+            <p>
+              在「高优先级」视图全选两条 P0
+              任务，点「调整优先级」。预览逐条对照新旧值，影响数量只计算有变化的条目，取消后数据保持原样。
+            </p>
+            <p>
+              试着把这两条任务移入已锁定的「工作台体验升级」。界面会说明原因并禁止提交，接口也会检查整批，避免只改成功一部分。
+            </p>
+            <div class="links">
+              <a href="./#/tasks?sub=critical">打开 P0 视图 ↗</a
+              ><a href="./#/versions?v=v1">核对版本范围 ↗</a>
+            </div>
+          </div>
+        </article>
+        <div class="devices">
+          <div class="mobile">
+            <a class="full" href="./screens/mobile.jpg" target="_blank" rel="noopener"
+              ><img
+                width="390"
+                height="844"
+                loading="lazy"
+                src="./screens/mobile.jpg"
+                alt="手机工作台的待办卡片"
+            /></a>
+            <a class="full" href="./screens/mobile-version.jpg" target="_blank" rel="noopener"
+              ><img
+                width="390"
+                height="844"
+                loading="lazy"
+                src="./screens/mobile-version.jpg"
+                alt="手机上的版本关键日期及统计"
+            /></a>
+            <a class="full" href="./screens/mobile-schedule.jpg" target="_blank" rel="noopener"
+              ><img
+                width="390"
+                height="844"
+                loading="lazy"
+                src="./screens/mobile-schedule.jpg"
+                alt="手机上的成员排期和今日定位"
+            /></a>
+          </div>
+          <div>
+            <div class="kicker">多屏适配</div>
+            <h2>小屏先回答今天做什么</h2>
+            <p>
+              桌面用固定列对比多行数据。手机把待办改成卡片，保留负责人、截止日和下一步动作。排期固定成员列，把今天定位到可见范围，左右滑动查看其他日期。
+            </p>
+            <p>
+              负荷以计划工时在自然日内均摊，按每天重叠任务计算峰值。只有同一天合计超过 8 小时才标红。
+            </p>
+            <a href="./#/schedule">打开排期表 ↗</a>
+          </div>
+        </div>
+      </section>
+      <section class="handoff" id="code">
+        <div class="wrap">
+          <div class="kicker">前端实现</div>
+          <h2>查看源码，或带走离线演示</h2>
+          <div class="line">
+            <p>
+              基于原项目 UX/UI 设计，用 React 和 TypeScript 重建主要流程。Zustand
+              管理界面和工作区状态，在线版通过 HTTP
+              接口保存修改。源码附组件说明、接口示例和测试，离线版解压后用桌面浏览器打开即可。
+            </p>
+            <div class="links">
+              <a class="cta" href="./downloads/xiaozhi-source.zip" download>项目源码 ↓</a>
+              <a href="./downloads/xiaozhi-offline.zip" download>离线演示 ↓</a>
+              <a
+                href="https://github.com/qq18380389890-glitch/xiaozhi-collab"
+                target="_blank"
+                rel="noopener noreferrer"
+                >GitHub ↗</a
+              >
+              <a href="./downloads/SHA256SUMS.txt">校验值</a>
+            </div>
+          </div>
+          <small
+            >公开版使用虚构数据，按浏览器隔离，最后一次在线写入 14
+            天后过期。附件内容仅保存在本机，提醒仅在演示内记录。请勿填写真实业务或个人信息。</small
+          >
+        </div>
+      </section>
+    </main>
+    <footer class="wrap line">
+      <span>小智协同 · 交互案例与前端实现</span><a href="#top">返回顶部 ↑</a>
+    </footer>
+  </body>
+</html>
