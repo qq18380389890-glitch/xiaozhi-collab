@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env*
+!.env.example
+.wrangler/
+.local/
+*.sqlite*
+.DS_Store
+*.tsbuildinfo
+.sites/
+playwright-report/
+test-results/

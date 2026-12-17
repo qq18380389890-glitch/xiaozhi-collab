@@ -1,0 +1,341 @@
+.settings-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.settings-tabs {
+  padding: 0 30px;
+  background: #fff;
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.settings-tabs .tabs {
+  height: 47px;
+  gap: 30px;
+}
+.settings-content {
+  flex: 1;
+  margin: 16px 12px;
+}
+.member-page {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.member-nav {
+  width: 200px;
+  padding: 15px 11px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  flex: none;
+}
+.member-nav .side-item {
+  padding: 0 16px;
+  gap: 10px;
+}
+.group-section {
+  margin-top: 3px;
+}
+.group-section > .row {
+  padding-left: 15px;
+  min-height: 37px;
+  color: var(--secondary);
+}
+.group-section .fold {
+  min-width: 100px;
+  gap: 8px;
+}
+.group-section .fold svg:first-child {
+  display: none;
+}
+.member-sub {
+  padding-left: 44px;
+  padding-right: 6px;
+  height: 36px;
+  border-radius: 7px;
+}
+.member-sub > .grow {
+  height: 100%;
+}
+.member-sub:hover {
+  background: var(--soft);
+}
+.member-sub.active {
+  background: var(--tag);
+}
+.member-sub > .btn {
+  opacity: 0;
+}
+.member-sub:hover > .btn,
+.member-sub.active > .btn,
+.member-sub > .btn:focus-visible {
+  opacity: 1;
+}
+.member-list {
+  display: flex;
+  flex-direction: column;
+  padding: 15px 31px 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.member-toolbar {
+  margin-bottom: 16px;
+  flex: none;
+}
+.member-toolbar .search-box,
+.config-page .search-box {
+  width: 320px;
+}
+.member-toolbar .group-select,
+.member-toolbar .manage-group {
+  display: none;
+}
+.member-bottom {
+  margin: auto -31px 0;
+  padding: 12px 31px;
+  border-top: 1px solid var(--line);
+}
+.member-bottom .btn.red {
+  border-color: #ff94a6;
+}
+.members-grid {
+  max-height: calc(100% - 126px);
+}
+.members-grid .chip {
+  height: 28px;
+  font-size: 12px;
+}
+.members-grid .chip:hover {
+  color: var(--blue-text);
+}
+.members-grid .cell-name,
+.members-grid .cell-action {
+  position: static;
+  box-shadow: none;
+}
+.members-grid th.cell-name,
+.members-grid th.cell-action {
+  position: sticky;
+  left: auto !important;
+  right: auto !important;
+  z-index: 5;
+}
+.members-grid .cell-action {
+  border-left: 0;
+}
+.permission-page,
+.config-page {
+  padding: 24px 30px;
+  display: flex;
+  gap: 18px;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.permission-page > * {
+  flex: none;
+}
+.permission-page > .tabs {
+  width: fit-content;
+}
+.access-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  max-width: 840px;
+}
+.access-table > div {
+  padding: 20px;
+}
+.access-table > div + div {
+  border-left: 1px solid var(--line);
+}
+.config-page > .wrap {
+  flex: none;
+}
+@media (max-width: 1350px) {
+  .member-list {
+    padding-inline: 18px;
+  }
+  .member-bottom {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+  .member-nav {
+    width: 182px;
+  }
+  .member-sub {
+    padding-left: 36px;
+  }
+  .settings-content {
+    margin: 12px 10px;
+  }
+  .members-grid .cell-name {
+    position: sticky;
+    left: 0 !important;
+    box-shadow: 4px 0 8px -5px #24376132;
+  }
+  .members-grid .cell-action {
+    position: sticky;
+    right: 0 !important;
+    border-left: 1px solid var(--line);
+  }
+  .members-grid th.cell-name,
+  .members-grid th.cell-action {
+    z-index: 7;
+  }
+  .members-grid .cell-select {
+    position: sticky;
+    left: 0;
+  }
+  .members-grid .cell-name {
+    left: 46px !important;
+  }
+  .settings-tabs {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 930px) {
+  .settings-tabs {
+    padding-inline: 14px;
+  }
+  .settings-tabs .tabs {
+    gap: 20px;
+  }
+  .member-nav {
+    display: none;
+  }
+  .member-toolbar .group-select,
+  .member-toolbar .manage-group {
+    display: inline-flex;
+  }
+  .member-toolbar .group-select {
+    width: 160px;
+  }
+  .member-toolbar .search-box {
+    width: 200px;
+  }
+  .member-list,
+  .permission-page,
+  .config-page {
+    padding: 12px;
+  }
+  .member-bottom {
+    margin-inline: -12px;
+    padding-bottom: 0;
+  }
+  .member-toolbar {
+    gap: 6px;
+  }
+  .members-grid {
+    max-height: calc(100% - 150px);
+  }
+}
+@media (max-width: 720px) {
+  .settings-content {
+    margin: 7px;
+  }
+  .settings-tabs .tabs {
+    height: 41px;
+  }
+  .member-toolbar .search-box {
+    width: 100%;
+    order: 3;
+  }
+  .members-grid .cell-name {
+    width: 120px;
+    position: static;
+    box-shadow: none;
+  }
+  .members-grid th.cell-name {
+    position: sticky;
+    left: auto !important;
+    z-index: 5;
+  }
+  .members-grid .cell-action {
+    position: static;
+    box-shadow: none;
+    border-left: 0;
+  }
+  .members-grid th.cell-action {
+    position: sticky;
+    right: auto !important;
+    z-index: 5;
+  }
+  .member-toolbar .group-select {
+    width: 138px;
+  }
+  .member-list {
+    padding: 10px;
+  }
+  .member-toolbar .btn-primary,
+  .config-page > .wrap .btn {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+  .member-bottom {
+    margin-inline: -10px;
+  }
+  .permission-page .tabs button {
+    padding: 0 9px;
+  }
+  .access-table > div {
+    padding: 12px;
+  }
+  .config-page .search-box {
+    width: auto;
+    min-width: 100px;
+    flex: 1;
+  }
+  .config-page > .wrap > .grow {
+    display: none;
+  }
+  .config-page .cell-action {
+    position: static;
+  }
+  .config-page th.cell-action {
+    position: sticky;
+    right: auto !important;
+    z-index: 5;
+  }
+}
+.mobile-members {
+  display: none;
+}
+@media (min-width: 1351px) {
+  .members-grid .grid col:nth-child(3) {
+    width: 27% !important;
+  }
+  .members-grid .grid col:nth-child(5) {
+    width: 23% !important;
+  }
+  .members-grid .grid col:nth-child(6) {
+    width: 70px !important;
+  }
+}
+@media (max-width: 720px) {
+  .members-grid {
+    display: none;
+  }
+  .mobile-members {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    gap: 9px;
+    padding-bottom: 12px;
+  }
+  .mobile-members .mobile-issue .person {
+    font-size: 14px;
+  }
+  .mobile-members .chip {
+    height: 24px;
+  }
+  .member-toolbar {
+    margin-bottom: 10px;
+  }
+}

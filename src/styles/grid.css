@@ -1,0 +1,450 @@
+.grid-box {
+  position: relative;
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-gutter: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.grid {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.grid td,
+.grid th {
+  height: var(--row);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 0 15px;
+  text-align: left;
+  vertical-align: middle;
+  background: var(--cell-background, #fff);
+  white-space: nowrap;
+}
+.grid th {
+  color: var(--secondary);
+  background: var(--soft);
+  font-weight: 400;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.grid td:last-child,
+.grid th:last-child {
+  border-right: 0;
+}
+.grid tr:last-child td {
+  border-bottom: 0;
+}
+.grid .cell {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid .cell-select {
+  text-align: center !important;
+  padding-inline: 0;
+}
+.grid .cell-select .cell {
+  display: flex;
+  justify-content: center;
+}
+.grid .freeze-start,
+.grid .freeze-end {
+  position: sticky;
+  z-index: 2;
+}
+.grid th.freeze-start,
+.grid th.freeze-end {
+  z-index: 7;
+}
+.grid .freeze-end {
+  border-left: 1px solid var(--line);
+  box-shadow: -4px 0 7px -4px #263f662b;
+}
+.grid .freeze-last {
+  box-shadow: 4px 0 6px -5px #263f6640;
+}
+.grid .ticket-row {
+  --cell-background: var(--soft);
+}
+.grid tbody tr:hover {
+  --cell-background: #f7faff;
+}
+.grid tbody tr.selected,
+.selected {
+  --cell-background: #edf4ff;
+}
+.grid-sm {
+  --row: 39px;
+}
+.grid-sm td,
+.grid-sm th {
+  padding-inline: 10px;
+}
+.grid-box .empty {
+  position: sticky;
+  left: 0;
+}
+.grid-box:focus-visible {
+  outline-offset: -2px;
+}
+.table-link {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--blue-text);
+  font-weight: 400;
+}
+.name-cell .icon-button,
+.ticket-more {
+  width: 18px;
+  height: 20px;
+  color: var(--muted);
+  border: 0;
+}
+.cell-node .table-link {
+  color: var(--ink);
+}
+.cell-node .table-link:hover,
+.name-cell .icon-button:hover {
+  color: var(--blue);
+}
+.grid .cell-action {
+  padding: 0 12px;
+}
+.mobile-issues {
+  display: none;
+}
+.workspace-me {
+  padding: 0 12px;
+  height: 56px;
+  flex-shrink: 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.work-menu {
+  padding-top: 11px;
+}
+.sub-version {
+  padding: 7px 6px 7px 32px;
+  border-radius: 6px;
+}
+.sub-version small {
+  font-size: 11px;
+  display: block;
+  color: var(--muted);
+  margin: 3px 0 0 18px;
+}
+.sub-version:hover {
+  background: var(--hover);
+}
+.sub-version .status {
+  margin-left: auto;
+}
+.work-panel {
+  padding: 22px 31px 30px;
+  display: block;
+}
+.work-head {
+  gap: 8px;
+  min-height: 29px;
+  white-space: nowrap;
+}
+.work-head h1 {
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.period-select {
+  width: 98px;
+  font-size: 12px;
+  border-radius: 5px;
+  justify-content: space-between;
+  padding: 0 10px 0 14px;
+}
+.period-select svg {
+  color: var(--muted);
+}
+.work-hint {
+  gap: 6px;
+  color: var(--muted);
+}
+.work-switch {
+  margin: 23px 0 22px;
+  display: flex;
+}
+.work-switch .tabs {
+  gap: 4px;
+}
+.work-switch .tabs button {
+  min-width: 80px;
+  padding: 0 13px 0 18px;
+}
+.work-switch .tabs-segment button:first-child {
+  min-width: 103px;
+}
+.work-switch .count {
+  margin-right: -7px;
+}
+.work-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.work-group {
+  min-width: 0;
+}
+.work-group > .fold {
+  vertical-align: top;
+  display: flex;
+  gap: 5px;
+}
+.work-group > .fold + .rule-row {
+  margin-top: 16px;
+}
+.work-group > .fold + .grid-box,
+.work-group > .fold + .empty {
+  margin-top: 14px;
+}
+.work-group .cell-name {
+  padding-left: 15px;
+}
+.work-group .cell-id,
+.work-group .cell-owner {
+  font-size: 14px;
+}
+.grid .cell-plan,
+.grid .cell-run {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1240px) {
+  .work-group .grid .cell-name {
+    position: static;
+  }
+  .work-group .grid th.cell-name {
+    position: sticky;
+    left: auto !important;
+    z-index: 5;
+  }
+}
+.work-group .empty {
+  background: #fbfcfe;
+  padding: 22px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+.work-group .empty > svg {
+  width: 24px;
+  height: 24px;
+}
+.work-group .empty {
+  flex-direction: row;
+}
+.work-search {
+  margin: -3px 0 16px;
+}
+.rule-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--secondary);
+  margin: 0 0 11px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rule-row .chip {
+  display: block;
+  max-width: 215px;
+  font-size: 12px;
+}
+@media (max-width: 1500px) {
+  .work-panel {
+    padding: 20px 22px 30px;
+  }
+  .grid td,
+  .grid th {
+    padding-inline: 12px;
+  }
+  .grid .cell-select {
+    padding: 0;
+  }
+  .work-groups {
+    gap: 25px;
+  }
+  .work-switch {
+    margin: 20px 0;
+  }
+  .work-group > .fold + .rule-row {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 1160px) {
+  .work-panel {
+    padding: 18px;
+  }
+  .work-head {
+    gap: 6px;
+  }
+  .work-hint {
+    font-size: 13px;
+  }
+  .grid .freeze-start.cell-name {
+    position: static;
+  }
+  .grid th.freeze-start.cell-name {
+    position: sticky;
+    left: auto !important;
+    z-index: 5;
+  }
+  .side-item {
+    padding: 0 10px;
+    gap: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .work-panel {
+    padding: 16px 12px;
+  }
+  .work-head {
+    gap: 8px;
+  }
+  .work-head h1 {
+    font-size: 17px;
+  }
+  .work-hint {
+    display: none;
+  }
+  .work-switch {
+    margin: 14px 0 16px;
+  }
+  .work-switch .tabs {
+    width: 100%;
+    gap: 0;
+  }
+  .work-switch .tabs button,
+  .work-switch .tabs-segment button:first-child {
+    min-width: 0;
+    padding: 0 8px;
+    flex: 1 0 auto;
+    font-size: 13px;
+  }
+  .work-switch .count {
+    font-size: 10px;
+    min-width: 15px;
+    height: 15px;
+    line-height: 15px;
+    margin: 0 -5px 0 2px;
+    top: -6px;
+  }
+  .work-groups {
+    gap: 20px;
+  }
+  .work-group > .fold + .rule-row {
+    margin-top: 8px;
+  }
+  .work-group > .fold {
+    margin-bottom: 8px;
+  }
+  .work-group .empty {
+    padding: 13px;
+  }
+  .rule-row {
+    margin-bottom: 9px;
+  }
+  .rule-row .chip {
+    height: 23px;
+    line-height: 21px;
+    font-size: 11px;
+  }
+  .work-group .rule-row {
+    display: none;
+  }
+  .issue-grid {
+    display: none;
+  }
+  .mobile-issues {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mobile-issue {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--cell-background, white);
+  }
+  .mobile-issue .table-link {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .mobile-issue .person {
+    font-size: 12px;
+  }
+  .mobile-issue .issue-action {
+    height: 26px;
+  }
+  .mobile-issue .check input,
+  .mobile-issues > .check input {
+    width: 17px;
+    height: 17px;
+  }
+  .grid td,
+  .grid th {
+    padding-inline: 10px;
+  }
+  .grid .freeze-start.cell-id {
+    position: static;
+  }
+  .grid th.freeze-start.cell-id {
+    left: auto !important;
+    position: sticky;
+    z-index: 5;
+  }
+}
+
+/* Keep the complete planned date range before the fixed action column on laptop screens. */
+.work-task-grid {
+  container-name: work-tasks;
+  container-type: inline-size;
+}
+@container work-tasks (min-width:825px) and (max-width:1125px) {
+  .work-task-grid .grid {
+    min-width: calc(100% + 218px + 190px + 145px) !important;
+  }
+  .work-task-grid .grid col:first-child,
+  .work-task-grid .grid col:nth-child(3) {
+    width: 104px !important;
+  }
+  .work-task-grid .cell-name {
+    left: 104px !important;
+  }
+}
+
+/* Fit the priority label next to the fixed action column on laptop-sized task tables. */
+.tracker-task-grid {
+  container: tracker-table / inline-size;
+}
+@container tracker-table (min-width: 900px) and (max-width: 1000px) {
+  .tracker-task-grid .grid {
+    --grid-tighten: 96px;
+  }
+  .tracker-task-grid .grid .col-node {
+    width: 134px !important;
+  }
+}

@@ -1,0 +1,88 @@
+.panel-body > .search-box {
+  width: 100%;
+  flex: none;
+}
+.panel-body > * {
+  flex-shrink: 0;
+}
+.panel-results {
+  max-height: 55dvh;
+  overflow: auto;
+}
+.result-line {
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 6px;
+}
+.result-line:hover,
+.app-shortcuts button:hover,
+.quick-guide button:hover {
+  color: var(--blue-text);
+  background: var(--hover);
+}
+.app-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.app-shortcuts button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 74px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.app-shortcuts button > svg {
+  color: var(--blue);
+}
+.panel-body p {
+  line-height: 1.8;
+}
+.panel-body .link.ell {
+  display: block;
+  max-width: 100%;
+}
+.quick-guide {
+  gap: 0;
+}
+.quick-guide button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 8px;
+  border-radius: 5px;
+  white-space: normal;
+}
+.quick-guide button svg {
+  color: var(--secondary);
+  width: 17px;
+  height: 17px;
+}
+.quick-guide button svg:last-child {
+  margin-left: auto;
+  width: 14px;
+}
+@media (max-width: 650px) {
+  .app-shortcuts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .panel-body .tabs-small button {
+    padding-inline: 8px;
+  }
+  .result-line {
+    padding-inline: 2px;
+    gap: 5px;
+  }
+  .result-line small:last-of-type {
+    display: none;
+  }
+  .panel-body > .wrap .btn {
+    padding-inline: 8px;
+  }
+  .quick-guide button {
+    font-size: 13px;
+  }
+}
