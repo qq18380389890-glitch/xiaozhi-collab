@@ -273,8 +273,18 @@
 .preview-editor {
   height: 142px;
   padding: 16px;
-  align-items: flex-end;
   gap: 14px;
+}
+.preview-editor > .grow {
+  min-height: 0;
+  overflow: hidden;
+  color: var(--ink);
+}
+.preview-editor > .row {
+  gap: 14px;
+}
+.form-properties {
+  container-type: inline-size;
 }
 .form-properties h3 {
   font-size: 18px;
@@ -282,13 +292,71 @@
   overflow-wrap: anywhere;
 }
 .form-properties .field-definition {
-  gap: 16px;
+  gap: 25px;
 }
-.form-properties .field-definition :is(.input, .pick-trigger):not(:focus):not(:hover) {
-  background: var(--soft);
+.form-properties .rich-editor {
+  height: 242px;
 }
-.form-properties .field-options > div {
-  min-width: 0;
+.form-properties .rich-editor > .row {
+  order: -1;
+  padding: 5px 7px;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+}
+.form-properties .rich-editor > .row .vline {
+  display: none;
+}
+.form-properties .rich-editor > .row button {
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  color: var(--ink);
+}
+.form-properties .rich-editor > .row button:last-child {
+  margin-inline-start: auto;
+}
+.form-properties .rich-editor .editor-writing textarea {
+  height: 100%;
+}
+.form-properties .rich-editor:not(:focus-within) .editor-count {
+  display: none;
+}
+.form-properties .field-error {
+  line-height: 18px;
+}
+.form-properties .number-bounds {
+  gap: 8px;
+}
+@container (max-width: 240px) {
+  .form-properties .number-bounds > .row {
+    flex-basis: 100%;
+    gap: 12px;
+  }
+  .form-properties .number-bounds input {
+    width: min(100%, 98px);
+    padding-inline: 10px;
+  }
+}
+@container (max-width: 320px) {
+  .form-properties .date-range:not(.date-single) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16px;
+    grid-template-rows: auto auto;
+    height: auto;
+    gap: 0 4px;
+    padding: 5px 10px;
+  }
+  .form-properties .date-range:not(.date-single) > span {
+    display: none;
+  }
+  .form-properties .date-range:not(.date-single) input {
+    grid-column: 1;
+    width: 100%;
+    text-align: left;
+  }
+  .form-properties .date-range:not(.date-single) button {
+    grid-area: 1/2/3/3;
+  }
 }
 .studio-page.arrangement {
   padding: 16px;

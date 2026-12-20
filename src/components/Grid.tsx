@@ -35,6 +35,7 @@ export function Grid<T>({
 }) {
   const cols = columns.filter((c) => !c.hide)
   const widths = cols.map((c) => c.size)
+  const endWidth = cols.find((c) => c.frozen === 'end')?.size ?? 0
   const min = widths.reduce((a, b) => a + b, 0)
   const flex =
     cols.find((c) => c.flex) ||
@@ -57,6 +58,7 @@ export function Grid<T>({
   return (
     <div
       className={cx('grid-box', className, small && 'grid-sm')}
+      style={{ '--grid-end': endWidth + 'px' } as CSSProperties}
       role="region"
       aria-label={label}
       tabIndex={0}

@@ -9,7 +9,7 @@ import {
   fieldKinds,
   dateUnits,
 } from '../domain/types'
-import { asList, definitionError, packList, spec } from '../domain/fields'
+import { asList, boundsError, definitionError, fieldError, packList, spec } from '../domain/fields'
 import { CustomInput } from '../components/CustomField'
 import { RadioGroup } from '../components/Choice'
 import { Editor, Description } from '../components/Description'
@@ -267,6 +267,12 @@ export function FieldDefinition({
     people = kind.startsWith('人员'),
     choice = kind === '单选' || kind === '多选',
     date = kind.startsWith('日期')
+  const [choosingFixed, setChoosingFixed] = useState(false)
+  const [showNoteName] = useState(!f.name.trim())
+  const fixedRange = compact && kind === '日期区间' && !disabled
+  const useFixed = choosingFixed || !!s.defaultValue
+  const numberError = number ? fieldError(w, f, s.defaultValue, false) : ''
+  const rangeError = number ? boundsError(s) : ''
   const scopes = [
     ...[...new Set(w.members.filter((m) => !m.removed).map((m) => m.group))].map((label) => ({
       value: 'group:' + label,
@@ -345,9 +351,11 @@ export function FieldDefinition({
           />
         </Field>
       )}
-      <Field label="标题" required>
-        {edit('标题', f.name, (name) => set({ name }))}
-      </Field>
+      {(!compact || kind !== '说明' || showNoteName) && (
+        <Field label="标题" required>
+          {edit('标题', f.name, (name) => set({ name }))}
+        </Field>
+      )}
       {kind !== '说明' && (
         <Field label="副标题">
           {edit('副标题', f.description, (description) => set({ description }))}
@@ -383,7 +391,7 @@ export function FieldDefinition({
           )}
         </Field>
       )}
-      {(kind === '多选' || (compact && kind === '单选')) && (
+      {(kind === '多选' || (compact && disabled && kind === '单选')) && (
         <Field label="展示样式">
           <RadioGroup
             value={s.flat ? '平铺' : '下拉'}
@@ -401,6 +409,7 @@ export function FieldDefinition({
           ) : (
             <Editor
               label="默认提示"
+              underline={compact}
               value={s.hint || ''}
               set={(hint) => patch({ hint })}
               placeholder="说明"
@@ -413,22 +422,15 @@ export function FieldDefinition({
         )
       )}
       {number && (
-        <Field
-          label="设置数值范围"
-          error={
-            s.maximum !== undefined && s.minimum !== undefined && s.minimum > s.maximum
-              ? '最大值不可小于最小值'
-              : undefined
-          }
-        >
-          <div className="row wrap">
+        <Field label="设置数值范围" error={rangeError}>
+          <div className="row wrap number-bounds">
             {(['minimum', 'maximum'] as const).map((prop, j) => (
               <div key={prop} className="grow row">
-                {j === 1 && <span>至</span>}
                 <Input
                   type="number"
                   min="0"
                   step={1}
+                  aria-invalid={!!rangeError || undefined}
                   placeholder={j ? '最大数值' : '最小数值'}
                   aria-label={j ? '最大数值' : '最小数值'}
                   value={s[prop] ?? ''}
@@ -437,6 +439,7 @@ export function FieldDefinition({
                     patch({ [prop]: e.target.value === '' ? undefined : Number(e.target.value) })
                   }
                 />
+                {!j && <span>至</span>}
               </div>
             ))}
           </div>
@@ -445,7 +448,21 @@ export function FieldDefinition({
       {choice && <FieldOptions field={f} write={write} disabled={disabled} compact={compact} />}
       {date && options()}
       {kind !== '说明' && !people && (
-        <Field label="默认值">
+        <Field
+          label="默认值"
+          error={numberError === '输入值超出允许范围' ? '默认值须在数值范围内' : numberError}
+        >
+          {fixedRange && (
+            <Select
+              label="日期区间默认值类型"
+              options={['不设置', '固定值']}
+              value={useFixed ? '固定值' : '不设置'}
+              onChange={(v) => {
+                setChoosingFixed(v === '固定值')
+                if (v === '不设置') patch({ defaultValue: '' })
+              }}
+            />
+          )}
           {checkbox ? (
             <Select
               label="默认值"
@@ -457,14 +474,25 @@ export function FieldDefinition({
               ]}
               disabled={disabled}
             />
-          ) : (
-            <CustomInput
-              field={defaultField}
-              value={s.defaultValue || ''}
+          ) : compact && kind === '富文本' && !disabled ? (
+            <Editor
               label="默认值"
-              disabled={disabled}
+              underline
+              value={s.defaultValue || ''}
+              placeholder="说明"
               set={(defaultValue) => patch({ defaultValue })}
             />
+          ) : (
+            (!fixedRange || useFixed) && (
+              <CustomInput
+                field={defaultField}
+                invalid={!!numberError}
+                value={s.defaultValue || ''}
+                label="默认值"
+                disabled={disabled}
+                set={(defaultValue) => patch({ defaultValue })}
+              />
+            )
           )}
         </Field>
       )}

@@ -388,15 +388,21 @@ export function EditableCell({
   const ensureVisible = () => {
     const el = anchor.current,
       box = el?.closest<HTMLElement>('.grid-box')
-    if (!el || !box || el.closest('.freeze-start')) return
-    const leading =
-      box.querySelector('.freeze-last')?.getBoundingClientRect().right ??
-      box.getBoundingClientRect().left
+    if (!el || !box) return
+    // A narrow window unpins the name column while keeping the header sticky vertically.
+    const column = el.closest('.freeze-start')
+    if (column && getComputedStyle(column).position === 'sticky') return
+    const left = Array.from(box.querySelectorAll(':scope > table > thead .freeze-start'))
+      .filter((th) => getComputedStyle(th).left !== 'auto')
+      .at(-1)
+    const leading = left?.getBoundingClientRect().right ?? box.getBoundingClientRect().left
     const trailing =
-      box.querySelector('.freeze-end')?.getBoundingClientRect().left ?? box.getBoundingClientRect().right
+      box.querySelector(':scope > table > thead .freeze-end')?.getBoundingClientRect().left ??
+      box.getBoundingClientRect().right
     const edge = el.getBoundingClientRect()
     if (edge.right > trailing) box.scrollLeft += Math.ceil(edge.right - trailing)
-    else if (edge.left < leading) box.scrollLeft -= Math.ceil(leading - edge.left)
+    else if (edge.left < leading && edge.width <= trailing - leading)
+      box.scrollLeft -= Math.ceil(leading - edge.left)
   }
   const reveal = () => {
     if (!editing && !check) {

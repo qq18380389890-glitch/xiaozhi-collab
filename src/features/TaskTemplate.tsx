@@ -12,7 +12,7 @@ import {
   type WorkNode,
 } from '../domain/types'
 import { planOf, modeOf, childError, graphError } from '../domain/tasks'
-import { customFields, spec, definitionError } from '../domain/fields'
+import { customFields, spec, definitionError, asList } from '../domain/fields'
 import { defaultNodes, definitionProblems, workflowIssues } from '../domain/workflow'
 import { Button, Check, Field, Search, Select, cx } from '../components/ui'
 import { useTemplateDraft, TemplateBasics, TemplateStudio } from '../components/TemplateStudio'
@@ -21,6 +21,7 @@ import { DependencyMap } from '../components/Network'
 import { ChildPlanEditor } from '../components/ChildPlanEditor'
 import { FieldDefinition, blankField, builtins } from './Fields'
 import { FlowEditor } from './FlowEditor'
+import { Description } from '../components/Description'
 import * as I from '../icons'
 
 const kinds: [FieldKind, I.Icon][] = [
@@ -57,39 +58,46 @@ function Preview({ field: f }: { field: Config }) {
   const kind = spec(f).kind
   const value = spec(f).defaultValue
   const choice = kind.includes('选')
+  const shown = value && kind === '多选' ? asList(value).join('、') : value
   return (
     <Field label={f.name || kind} required={f.required}>
       {kind === '富文本' ? (
-        <div className="preview-editor row">
-          {[
-            I.TextB,
-            I.TextItalic,
-            I.TextStrikethrough,
-            I.ListNumbers,
-            I.ListBullets,
-            I.Image,
-            I.Paperclip,
-          ].map((Icon, i) => (
-            <Icon key={i} size={18} />
-          ))}
+        <div className="preview-editor col">
+          <div className="grow">{value && <Description value={value} />}</div>
+          <div className="row">
+            {[
+              I.TextB,
+              I.TextItalic,
+              I.TextStrikethrough,
+              I.ListNumbers,
+              I.ListBullets,
+              I.Image,
+              I.Paperclip,
+            ].map((Icon, i) => (
+              <Icon key={i} size={18} />
+            ))}
+          </div>
         </div>
       ) : kind === '说明' ? (
-        <p>{spec(f).hint || f.description}</p>
+        <Description value={spec(f).hint || f.description} />
       ) : kind === 'CheckBox' ? (
         <span className="row">
-          <I.Square />
+          {value === '1' ? <I.CheckSquare weight="fill" className="blue" /> : <I.Square />}
           {spec(f).hint || '确认'}
         </span>
       ) : kind.startsWith('日期') ? (
         <div className="preview-box row">
-          <span className="center grow">
-            {kind === '日期区间' ? '开始时间　　　 至　　　 结束时间' : '请选择日期'}
+          <span className="ell grow" style={{ textAlign: 'center' }}>
+            {shown?.split('|').join('　至　') ||
+              (kind === '日期区间'
+                ? (spec(f).labels || ['开始时间', '结束时间']).join('　至　')
+                : spec(f).hint || '请选择日期')}
           </span>
           <I.CalendarBlank />
         </div>
       ) : (
         <div className="preview-box row">
-          <span className="ell grow">{value || spec(f).hint || (choice ? '请选择' : '')}</span>
+          <span className="ell grow">{shown || spec(f).hint || (choice ? '请选择' : '')}</span>
           {choice && <I.CaretDown weight="fill" size={11} />}
         </div>
       )}
@@ -218,7 +226,7 @@ function FormBuilder({ fields, set }: { fields: FormDef[]; set: (f: FormDef[]) =
         {global.map((f, i) => row(f, i, '全局字段'))}
         {fields.map((f, i) => row(f, i))}
       </div>
-      <div className="form-properties">
+      <div className="form-properties" key={chosen?.id}>
         {chosen ? (
           <>
             <h3>{chosen.name || spec(chosen).kind}</h3>

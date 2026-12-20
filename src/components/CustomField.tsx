@@ -11,6 +11,7 @@ export type CustomProps = {
   disabled?: boolean
   label?: string
   inline?: boolean
+  invalid?: boolean
   dismiss?: (cancel: boolean) => void
 }
 export function CustomInput({
@@ -19,6 +20,7 @@ export function CustomInput({
   set,
   disabled,
   label = f.name,
+  invalid,
   inline,
   dismiss,
 }: CustomProps) {
@@ -69,6 +71,7 @@ export function CustomInput({
         value={value}
         disabled={disabled}
         aria-label={label}
+        aria-invalid={invalid || undefined}
         maxLength={kind === '数字' ? 16 : 260}
         placeholder={inputHint}
         inputMode={kind === '数字' ? 'numeric' : 'text'}
@@ -153,7 +156,7 @@ export function CustomField(props: CustomProps & { error?: string }) {
       }
     >
       <div onBlur={() => mark(true)}>
-        <CustomInput {...props} />
+        <CustomInput {...props} invalid={!!invalid} />
       </div>
     </Field>
   )

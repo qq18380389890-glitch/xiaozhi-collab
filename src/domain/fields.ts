@@ -117,20 +117,25 @@ export function fieldError(w: Workspace, f: Config, raw = '', must = f.required)
       return raw === '1' ? '' : invalid
   }
 }
+export function boundsError({ minimum, maximum }: FieldSpec): string {
+  if ([minimum, maximum].some((n) => n !== undefined && (n < 0 || !Number.isSafeInteger(n))))
+    return '数值只能为非负整数'
+  if (minimum !== undefined && maximum !== undefined && minimum > maximum) return '最大值不可小于最小值'
+  return ''
+}
+
 export function definitionError(w: Workspace, f: Config) {
   const s = spec(f)
   if (!f.name.trim() || f.name.length > 100) return '标题请填写 1 至 100 个字符'
   if (s.kind === '说明' && !s.hint?.trim()) return '请输入说明'
   if (s.groups && !s.groups.length) return '请选择至少一个分组'
-  if ([s.minimum, s.maximum].some((v) => v !== undefined && (v < 0 || !Number.isSafeInteger(v))))
-    return '数值只能为非负整数'
+  const badBounds = boundsError(s)
+  if (badBounds) return badBounds
   if (s.kind === '单选' || s.kind === '多选') {
     const all = f.options.map((o) => o.trim())
     if (!all.length || all.some((o) => !o)) return '请补全选项'
     if (new Set(all).size !== all.length) return '选项内容不可重复'
   }
-  if (s.kind === '数字' && s.minimum !== undefined && s.maximum !== undefined && s.minimum > s.maximum)
-    return '最大值不可小于最小值'
   if (s.labels && s.labels.some((label) => !label.trim())) return '请补全开始和结束节点名称'
   return fieldError(w, f, s.defaultValue, false)
 }

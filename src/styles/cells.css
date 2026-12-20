@@ -16,7 +16,8 @@
   align-items: center;
   position: relative;
   height: calc(var(--row) - 1px);
-  padding: 0 15px;
+  --edit-padding: 15px;
+  padding: 0 var(--edit-padding);
   outline: none;
 }
 .edit-target:is(:focus, :focus-within, .editing) {
@@ -53,6 +54,38 @@
 }
 .edit-target:is(:hover, :focus-within, .editing):not(.check-cell) {
   padding-right: 33px;
+}
+/* Keep the pencil on the exposed part of a cell that slides under the action column. */
+.grid td:not(.freeze-start, .freeze-end) > .cell:has(> .edit-target) {
+  overflow: clip;
+}
+.grid td:not(.freeze-start, .freeze-end) .edit-target:not(.check-cell) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding-inline: 0;
+}
+.grid td:not(.freeze-start, .freeze-end) .edit-target > .edit-display {
+  grid-area: 1/1;
+  padding-inline: var(--edit-padding);
+}
+.grid
+  td:not(.freeze-start, .freeze-end)
+  .edit-target:is(:hover, :focus-within, .editing)
+  > .edit-display {
+  padding-right: 33px;
+}
+.grid td:not(.freeze-start, .freeze-end) .edit-target > .edit-affordance {
+  grid-area: 1/1;
+  position: sticky;
+  top: auto;
+  right: calc(var(--grid-end, 0px) + 6px);
+  justify-self: end;
+  margin-right: 6px;
+  transform: none;
+  box-shadow:
+    6px 0 0 var(--cell-background, #f7faff),
+    -2px 0 0 var(--cell-background, #f7faff);
 }
 .edit-target > .edit-affordance:hover {
   color: var(--blue);
@@ -200,7 +233,7 @@
 }
 @media (max-width: 1500px) {
   .edit-target {
-    padding-inline: 12px;
+    --edit-padding: 12px;
   }
 }
 @media (max-width: 1160px) {
