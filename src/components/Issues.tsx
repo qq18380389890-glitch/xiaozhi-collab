@@ -44,6 +44,7 @@ type Props = {
   empty?: ReactNode
   expanded?: boolean
   compact?: boolean
+  versionTickets?: boolean
 }
 export const taskCols = [
   '负责人',
@@ -84,6 +85,7 @@ export function Issues({
   empty,
   expanded = false,
   compact = false,
+  versionTickets = false,
 }: Props) {
   const w = useData()
   const [offset, setOffset] = useState<string[]>(() =>
@@ -107,7 +109,7 @@ export function Issues({
   const hasKids = (i: Issue) => tasks && !home && items.some((child) => child.parent === i.id)
   const fill = (i: Issue, level = 0) => {
     if (!work) rows.push({ i, level })
-    if ((work || (!home && open(i.id))) && tasks)
+    if ((work || (!home && !versionTickets && open(i.id))) && tasks)
       i.tickets
         .filter((t) => !work || !allowed || allowed.has(i.id + ':' + t.id))
         .forEach((t) => rows.push({ i, t, level: work ? 0 : level + 1 }))
@@ -302,6 +304,7 @@ export function Issues({
                 <IconButton
                   label={(open(i.id) ? '收起工单 ' : '展开工单 ') + i.id}
                   className="push ticket-more"
+                  aria-expanded={open(i.id)}
                   icon={open(i.id) ? I.MinusSquare : I.PlusSquare}
                   size={15}
                   onClick={() =>
@@ -453,6 +456,11 @@ export function Issues({
         rowKey={({ i, t }) => i.id + (t?.id || '')}
         empty={empty}
         onRow={({ i, t }) => openItem(i, t)}
+        rowDetails={
+          versionTickets && !work && tasks
+            ? ({ i }) => open(i.id) && !!i.tickets.length && <VersionTickets issue={i} />
+            : undefined
+        }
         rowClass={({ i, t }) => cx(t && !work && 'ticket-row', selected.includes(i.id) && 'selected')}
       />
       <div className="mobile-issues">
@@ -508,5 +516,67 @@ export function Issues({
         {!drawn.length && (empty ?? <Empty />)}
       </div>
     </>
+  )
+}
+function VersionTickets({ issue: i }: { issue: Issue }) {
+  function field(
+    key: string,
+    name: string,
+    size: number,
+    render: (t: Ticket) => ReactNode,
+  ): Column<Ticket> {
+    return {
+      key,
+      label:
+        name === '负责人' || name === '责任PM' ? (
+          <>
+            {name}
+            <span className="required"> *</span>
+          </>
+        ) : (
+          name
+        ),
+      size,
+      render: (t) => (
+        <EditableCell row={{ i, t }} title={name} column={key}>
+          {render(t)}
+        </EditableCell>
+      ),
+    }
+  }
+  const columns: Column<Ticket>[] = [
+    {
+      ...field('name', '工单名', 172, (t) => <ItemLink issue={i} ticket={t} />),
+      flex: true,
+      frozen: 'start',
+    },
+    field('owner', '负责人', 126, (t) => <Person id={t.owner} />),
+    field('pm', '责任PM', 126, () => <Person id={i.pm} />),
+    field('status', '状态', 92, (t) => <Status value={ticketStatus(i, t)} />),
+    field('plan', '计划排期', 218, (t) => (t.unscheduled ? '未排期' : range(t.start, t.end))),
+    field('run', '实际运行', 218, (t) => (
+      <span className={t.began ? '' : 'muted'}>{range(t.began, t.finished)}</span>
+    )),
+    field('planned', '计划工时', 92, (t) => t.planned || <span className="muted">暂未填写</span>),
+    field('actual', '实际工时', 100, (t) => t.actual || <span className="muted">暂未填写</span>),
+    {
+      key: 'action',
+      label: '操作',
+      size: 88,
+      frozen: 'end',
+      render: (t) => (ready(i, t) ? <IssueAction issue={i} ticket={t.id} /> : null),
+    },
+  ]
+  return (
+    <div className="version-ticket-wrap">
+      <Grid
+        className="version-tickets"
+        label={i.id + ' 工单明细'}
+        rows={i.tickets}
+        rowKey={(t) => t.id}
+        columns={columns}
+        onRow={(t) => openItem(i, t)}
+      />
+    </div>
   )
 }

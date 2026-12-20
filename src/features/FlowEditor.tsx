@@ -175,6 +175,7 @@ export function FlowEditor({
           variant="primary"
           busy={busy}
           className={cx(problems.length && 'has-errors')}
+          disabled={!!issue && !changed && !problems.length}
           onClick={submit}
         >
           保存

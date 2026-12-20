@@ -40,12 +40,13 @@
 
 - [单选和多选](../src/components/Picker.tsx)统一焦点、选中勾、搜索、无结果与收起。人员可按姓名或组查找。日期输入由[日期面板](../src/components/Dates.tsx)处理范围、快捷项和键盘切换。[人力筛选截图](screens/schedule-filter.jpg)
 - [工作流画布](../src/components/ProcessCanvas.tsx)把执行和审核节点连成有向图。节点顺序和引用通过稳定标识关联，保存时再次检查循环、失效引用和执行条件。任务集沿用同一套依赖检查，子任务可继承或覆盖责任 PM、负责人、优先级和版本。[配置输出](screens/flow.jpg) · [任务编排](screens/task-set.jpg)
-- [自定义字段](../src/domain/fields.ts)同时作用于表单、表格和工单，缺失必填项时先补录再提交。[视图](../src/features/Views.tsx)记录筛选、分组、排序及列配置。批量选择以当前视图中的可用项为范围。[预览两项三处变更](screens/matrix.jpg)
+- [自定义字段](../src/domain/fields.ts)同时作用于表单、表格和工单，缺失必填项时先补录再提交。[视图](../src/features/Views.tsx)记录筛选、分组、排序及列配置。内置视图可复制，副本和自建视图可编辑名称、分组与可见范围。批量选择以当前视图中的可用项为范围。[预览两项三处变更](screens/matrix.jpg)
 - [版本模板](../src/features/Reports.tsx)从项目数据填充报告。可以预览、编辑、复制结果。报告按模板生成，没有调用外部大模型。
 - [成员目录](../src/components/Directory.tsx)使用虚构联系人。分组、角色和权限矩阵修改仅影响当前演示空间，不会向真实成员发出邀请。[人员选择](screens/directory.jpg)
 
 ## 状态、接口与存储
 
+- [版本任务](../src/features/Tracker.tsx)将搜索和筛选后的记录数放在顶部，底栏从当前版本的全部记录计算。展开单条任务可在独立工单表中查看负责人、计划与实际工时，直接进入审核。
 - [App](../src/App.tsx) 选择模块。[store](../src/store.ts) 用 Zustand 管理路由、工作区、详情抽屉、保存状态和冲突提示。表单草稿、局部筛选和排序留在组件中。详情与视图用哈希路由，分享链接不携带会话标识。
 - [客户端](../src/services/api.ts) 按场景选择 HTTP 或本机存储。默认加载工作区，写入时带上上次读取的 `rev`。服务端返回新工作区后再更新视图。请求超时 12 秒，结果不确定时先刷新核对，避免盲目重复提交。
 - [类型](../src/domain/types.ts) 定义指令联合类型。[请求校验](../server/validation.ts) 用 Zod 限制字段和请求格式。[业务规则](../src/domain/commands.ts) 由在线和离线共用。编号、流程状态和记录由执行指令的一端生成。
@@ -86,6 +87,7 @@ curl --silent --show-error --fail "$base/api/commands" -H "X-Demo-Session: $sess
 
 ### 数据边界与取舍
 
+- 案例链接以 `?sample=1#/workbench` 进入独立工作区，旧链接继续使用默认工作区。[空间选择](../src/services/space.ts)区分两个空间的匿名会话、本地数据、模板草稿和附件库。复制的链接仅保留演示选项和页面位置，接收方使用自己的数据。
 - 匿名演示空间以整份工作区作为保存单位，适合展示小样本的跨视图一致性。最后一次写入 14 天后工作区不可读取，过期记录在后续写请求中分批清理。重置只影响当前空间。固定管理员身份便于完整体验，角色预览不构成企业鉴权。
 - [附件](../src/services/files.ts) 任务附件最多 5 个，单条评论最多 6 个，每个不超过 5 MiB。支持图片、MP4、WebM、PDF、文本、CSV、Office 文档和 ZIP。可以在[评论区](screens/comment.jpg)试用图片和文本预览，Office 文档与 ZIP 可下载查看。进度来自本机文件读取与 IndexedDB 保存，接口只接收元信息。文本预览限前 100 KiB。取消草稿回收未提交的文件，删除原有附件在保存成功后生效。
 - 离线单页内联脚本、样式、头像和图标。数据通过 localStorage 保存，浏览器禁用时退到当前页面内存。浏览器对本地文件的存储策略不同，离线与在线数据不互相同步。

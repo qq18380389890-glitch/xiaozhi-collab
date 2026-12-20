@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useData, app } from '../../store'
+import { draftKey } from '../../services/space'
 import { type Config } from '../../domain/types'
 import { type Focus } from '../../domain/blueprint'
 import { Blueprint } from './Blueprint'
@@ -19,7 +20,7 @@ const blank: Config = {
 }
 function recentDraft() {
   try {
-    const draft = JSON.parse(sessionStorage.getItem('xz-template-1:管线模版管理:new') || 'null')
+    const draft = JSON.parse(sessionStorage.getItem(draftKey(blank.category)) || 'null')
     if (draft?.data?.pipeline && draft?.base?.category === blank.category) return draft.data as Config
   } catch {
     /* Tab storage can be unavailable. */
@@ -50,7 +51,7 @@ export function PipelineLibrary() {
   async function remove(c: Config) {
     if (!c.id || (await app().send({ type: 'config', value: c, remove: true }, '管线模板已删除'))) {
       try {
-        sessionStorage.removeItem('xz-template-1:管线模版管理:' + (c.id || 'new'))
+        sessionStorage.removeItem(draftKey(c.category, c.id))
       } catch {
         /* optional */
       }

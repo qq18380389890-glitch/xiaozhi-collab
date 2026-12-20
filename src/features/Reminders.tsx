@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Issue } from '../domain/types'
 import { who } from '../domain/utils'
+import { spaceLink } from '../services/space'
 import { app, toHash, useData } from '../store'
 import { Button, Check, Modal, cx } from '../components/ui'
 
@@ -49,13 +50,7 @@ export default function Reminders({ rows, close }: { rows: Issue[]; close: () =>
     [fallback, show] = useState('')
   const entries = rows.map((i) => {
     const link = toHash({ area: bugs ? '缺陷' : '任务', id: i.id })
-    const url =
-      location.protocol === 'file:'
-        ? link
-        : location.origin +
-          location.pathname +
-          (new URLSearchParams(location.search).get('mode') === 'local' ? '?mode=local' : '') +
-          link
+    const url = spaceLink(link)
     const text = [fields.includes('编号') ? i.id : '', fields.includes('名称') ? i.title : '']
       .filter(Boolean)
       .join(' ')

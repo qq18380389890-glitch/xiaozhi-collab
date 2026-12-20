@@ -716,3 +716,8 @@
     gap: 2px;
   }
 }
+/* The full-screen editor keeps the app header visible above the canvas. */
+:is(.dialog, .overlay):has(~ .workflow-editor) {
+  visibility: hidden;
+  pointer-events: none;
+}

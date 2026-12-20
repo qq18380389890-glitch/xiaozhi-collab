@@ -35,7 +35,7 @@ export function EditView({
   const folders = publicNodes(w, kind).filter((g) => g.children)
   const [name, set] = useState(view.name),
     [scope, change] = useState(view.scope)
-  const [limited, limit] = useState(view.audience?.length ? '部分项目成员' : '全部项目成员')
+  const [limited, limit] = useState(!view.id || view.audience?.length ? '部分项目成员' : '全部项目成员')
   const [audience, grant] = useState(view.audience || [])
   const [folder, choose] = useState(folders.find((g) => g.children?.includes(view.id))?.id || '')
   const duplicate = viewList(w, kind).some((v) => v.name === name.trim() && v.id !== view.id)
@@ -151,6 +151,7 @@ export function ViewTree({
   active,
   change,
   create,
+  duplicate,
   edit,
   remove,
   arrange,
@@ -162,6 +163,7 @@ export function ViewTree({
   active: SavedView
   change: (id: string) => void
   create: () => void
+  duplicate: (v: SavedView) => void
   edit: (v: SavedView) => void
   remove: (v: SavedView) => void
   arrange: () => void
@@ -203,17 +205,20 @@ export function ViewTree({
           </span>
           {full && !!v.audience?.length && <I.UsersFour size={14} data-tip="部分项目成员可见" />}
         </button>
-        {w.views.includes(v) && (
-          <Dropdown
-            align="end"
-            items={[
-              { label: '编辑视图', icon: I.NotePencil, onClick: () => edit(v) },
-              { label: '删除视图', icon: I.Trash, onClick: () => remove(v), danger: true },
-            ]}
-          >
-            <IconButton small label={'视图操作 ' + v.name} icon={I.DotsThree} />
-          </Dropdown>
-        )}
+        <Dropdown
+          align="end"
+          items={[
+            { label: '复制视图', icon: I.CopySimple, onClick: () => duplicate(v) },
+            ...(w.views.includes(v)
+              ? [
+                  { label: '编辑视图', icon: I.NotePencil, onClick: () => edit(v) },
+                  { label: '删除视图', icon: I.Trash, onClick: () => remove(v), danger: true },
+                ]
+              : []),
+          ]}
+        >
+          <IconButton small label={'视图操作 ' + v.name} icon={I.DotsThree} />
+        </Dropdown>
       </div>
     )
   }

@@ -745,7 +745,21 @@ export function seed(anchor = today()): Workspace {
     userGroups: [...new Set(members.map((m) => m.dept))],
     versions,
     configs,
-    views: [],
+    views: [
+      {
+        id: 'acceptance',
+        name: '版本验收跟进',
+        kind: '任务',
+        scope: '公共',
+        audience: ['u1', 'u4', 'u5', 'u2', 'u3', 'u6', 'u8'],
+        conditions: [
+          { field: '所属版本', op: '等于', value: 'v1' },
+          { field: '状态', op: '等于', value: '进行中' },
+        ],
+        query: '',
+        match: 'all',
+      },
+    ],
     permissions: {
       管理员: [...permNames],
       项目负责人: permNames.filter(

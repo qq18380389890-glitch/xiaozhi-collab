@@ -1,11 +1,11 @@
 import type { Attachment } from '../domain/types'
 import { commentExamples } from '../domain/examples'
+import { spaceKey } from './space'
 import { matchesFile, mimeFor, formats, attachmentLimit } from '../domain/attachments'
 export { accept, fileTypes } from '../domain/attachments'
-const dbName = 'xiaozhi-attachments'
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(dbName, 1)
+    const req = indexedDB.open(spaceKey('xiaozhi-attachments'), 1)
     req.onupgradeneeded = () => req.result.createObjectStore('files')
     req.onerror = () => reject(new Error('附件存储不可用，请检查浏览器设置'))
     req.onsuccess = () => resolve(req.result)

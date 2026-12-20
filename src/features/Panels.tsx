@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { app, useApp, useData, type Panel } from '../store'
 import { me, kinds, areas } from '../domain/types'
 import { localMode } from '../services/api'
+import { exampleSpace, spaceLink } from '../services/space'
 import { person, textMatch, who } from '../domain/utils'
 import {
   Avatar,
@@ -192,7 +193,9 @@ export default function Panels({ name }: { name: Panel }) {
             <div className="row g12">
               <img src={asset('project.png')} width={32} height={32} alt="" />
               <h2>小智协同</h2>
-              <span className="status status-blue">{localMode() ? '本机演示' : '独立演示空间'}</span>
+              <span className="status status-blue">
+                {localMode() ? '本机演示' : exampleSpace() ? '案例空间' : '默认空间'}
+              </span>
             </div>
             <p>
               「小智生态」中的项目协作工具，把线下协作流程整理成可复用的管线、任务与工单。每位成员在工作台处理自己的待办，项目负责人通过版本和人力排期跟进交付。
@@ -248,6 +251,19 @@ export default function Panels({ name }: { name: Panel }) {
               </div>
             )}
             <h4 className="section-label">演示数据</h4>
+            {location.protocol !== 'file:' && import.meta.env.VITE_LOCAL_DEMO !== '1' && (
+              <p className="secondary text-sm">
+                当前为{exampleSpace() ? '案例空间' : '默认空间'}，两个空间分别保存修改。{' '}
+                <a
+                  className="link"
+                  href={spaceLink('#/workbench', !exampleSpace())}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {exampleSpace() ? '打开默认空间' : '打开新版案例空间'} ↗
+                </a>
+              </p>
+            )}
             <p className="secondary text-sm">
               人物与项目内容均为示例。
               {localMode() ? '改动仅保存在此浏览器。' : '改动按浏览器隔离，距最后一次写入 14 天后过期。'}

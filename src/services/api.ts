@@ -2,6 +2,7 @@ import type { Command, Result } from '../domain/types'
 import { projectMinute, synchronizeVersions } from '../domain/versions'
 import { applyCommand } from '../domain/commands'
 import { seed } from '../domain/seed'
+import { spaceKey } from './space'
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -11,11 +12,13 @@ export class ApiError extends Error {
     super(message)
   }
 }
-const sessionKey = 'xz.demo.session.1'
-const storageKey = 'xz.local.workspace.1'
 let key = ''
+let currentKey = ''
 function session() {
-  if (key) return key
+  const sessionKey = spaceKey('xz.demo.session.1')
+  if (key && currentKey === sessionKey) return key
+  currentKey = sessionKey
+  key = ''
   try {
     key = localStorage.getItem(sessionKey) || ''
   } catch {
@@ -37,10 +40,11 @@ export const localMode = () =>
   import.meta.env.VITE_LOCAL_DEMO === '1' ||
   location.protocol === 'file:' ||
   new URLSearchParams(location.search).get('mode') === 'local'
-let temporary: Result['workspace'] | undefined
-export const memoryOnly = () => temporary !== undefined
+let temporary: { name: string; workspace: Result['workspace'] } | undefined
+export const memoryOnly = () => temporary?.name === spaceKey('xz.local.workspace.1')
 function localRequest(rev?: number, command?: Command): Result {
-  let workspace = temporary
+  const storageKey = spaceKey('xz.local.workspace.1')
+  let workspace = temporary?.name === storageKey ? temporary.workspace : undefined
   if (!workspace) {
     try {
       const saved = localStorage.getItem(storageKey)
@@ -48,17 +52,18 @@ function localRequest(rev?: number, command?: Command): Result {
       if (!Array.isArray(workspace?.items) || !Array.isArray(workspace?.versions)) throw new Error()
     } catch {
       // Some browsers prohibit storage for file URLs. Allow a complete in-memory demo.
-      temporary = workspace = seed()
+      workspace = seed()
+      temporary = { name: storageKey, workspace }
     }
   }
   if (!command) return { workspace: synchronizeVersions(workspace, projectMinute()) }
   if (workspace.rev !== rev) throw new ApiError('数据已在其他页面更新，请刷新后重试', 409)
   const result = applyCommand(workspace, command)
   try {
-    if (temporary) temporary = result.workspace
+    if (temporary?.name === storageKey) temporary.workspace = result.workspace
     else localStorage.setItem(storageKey, JSON.stringify(result.workspace))
   } catch {
-    temporary = result.workspace
+    temporary = { name: storageKey, workspace: result.workspace }
   }
   return result
 }

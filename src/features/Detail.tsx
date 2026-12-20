@@ -1,4 +1,5 @@
 import { InstanceChart } from './pipeline/Instance'
+import { spaceLink } from '../services/space'
 import { PipeInputs, TaskInputs } from './pipeline/Preview'
 import { stageId } from '../domain/blueprint'
 import { currentBranch } from '../domain/versions'
@@ -470,6 +471,7 @@ function DetailBody({ issue: i }: { issue: Issue }) {
       i.following ? '已取消关注' : '已加入我关注的',
     )
   function switchWork(id?: string) {
+    if (id && !full) select(first)
     showHidden(!id)
     app().detail(i.id, id)
     if (id) requestAnimationFrame(() => flow.current?.scrollIntoView({ block: 'start' }))
@@ -480,7 +482,7 @@ function DetailBody({ issue: i }: { issue: Issue }) {
   }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(location.href)
+      await navigator.clipboard.writeText(spaceLink(location.hash))
       app().notify('链接已复制，同一浏览器可定位自己的演示数据', 'info')
     } catch {
       app().notify('复制受限，可从地址栏复制链接', 'info')
@@ -700,7 +702,7 @@ function DetailBody({ issue: i }: { issue: Issue }) {
                   />
                 )}
 
-                {t && (
+                {t && (tab === first || full) && (
                   <TicketCard
                     issue={i}
                     key={t.id}
@@ -728,7 +730,11 @@ function DetailBody({ issue: i }: { issue: Issue }) {
                   }
                   select(value)
                   if (!full)
-                    requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: 'nearest' }))
+                    requestAnimationFrame(() => {
+                      const area = bottom.current?.parentElement
+                      if (value !== first && area && area.clientHeight >= 760) area.scrollTop = 0
+                      else bottom.current?.scrollIntoView({ block: 'nearest' })
+                    })
                 }}
                 label="详情栏目"
               />

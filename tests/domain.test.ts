@@ -240,7 +240,9 @@ describe('版本范围与筛选视图', () => {
     expect(result('any')).toHaveLength(2)
     const updated = run(w, { type: 'view', value: view })
     expect(() => run(updated, { type: 'view', value: view })).toThrow('同名')
-    expect(run(updated, { type: 'view', value: updated.views[0], remove: true }).views).toHaveLength(0)
+    const added = updated.views.find((v) => v.name === view.name)!
+    expect(added.id).toBeTruthy()
+    expect(run(updated, { type: 'view', value: added, remove: true }).views).toEqual(w.views)
   })
 })
 describe('管线与项目设置', () => {

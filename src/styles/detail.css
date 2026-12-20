@@ -374,3 +374,8 @@
     max-height: 300px;
   }
 }
+@media (min-width: 1061px) {
+  .drawer-overlay:has(+ .detail-pane) {
+    background: transparent;
+  }
+}

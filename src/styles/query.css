@@ -511,9 +511,9 @@
   line-height: 30px;
 }
 .edit-view .dialog-body {
-  gap: 24px;
+  gap: 28px;
   padding-top: 10px;
-  padding-bottom: 38px;
+  padding-bottom: 44px;
 }
 .name-clear {
   position: relative;

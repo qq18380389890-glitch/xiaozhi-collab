@@ -454,10 +454,10 @@
   container: tracker-table / inline-size;
 }
 @container tracker-table (min-width: 900px) and (max-width: 1000px) {
-  .tracker-task-grid .grid {
+  .tracker-task-grid > .grid {
     --grid-tighten: 96px;
   }
-  .tracker-task-grid .grid .col-node {
+  .tracker-task-grid > .grid .col-node {
     width: 134px !important;
   }
 }

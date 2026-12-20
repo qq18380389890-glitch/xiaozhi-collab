@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from 'react'
+import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { cx, Empty } from './ui'
 export type Column<T> = {
   key: string
@@ -16,6 +16,7 @@ export function Grid<T>({
   rowKey,
   empty,
   rowClass,
+  rowDetails,
   onRow,
   className,
   label,
@@ -26,6 +27,7 @@ export function Grid<T>({
   rowKey: (r: T) => string
   empty?: ReactNode
   rowClass?: (r: T) => string
+  rowDetails?: (r: T) => ReactNode
   onRow?: (r: T) => void
   className?: string
   label: string
@@ -83,30 +85,39 @@ export function Grid<T>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr
-              key={rowKey(r)}
-              className={rowClass?.(r)}
-              onDoubleClick={
-                onRow
-                  ? (e) => {
-                      if (
-                        !(e.target as Element).closest(
-                          'button,input,a,select,label,textarea,[data-edit]',
-                        )
-                      )
-                        onRow(r)
-                    }
-                  : undefined
-              }
-            >
-              {cols.map((c, j) => (
-                <td key={c.key} {...props(c, j)}>
-                  <div className="cell">{c.render(r)}</div>
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((r) => {
+            const detail = rowDetails?.(r)
+            return (
+              <Fragment key={rowKey(r)}>
+                <tr
+                  className={rowClass?.(r)}
+                  onDoubleClick={
+                    onRow
+                      ? (e) => {
+                          if (
+                            !(e.target as Element).closest(
+                              'button,input,a,select,label,textarea,[data-edit]',
+                            )
+                          )
+                            onRow(r)
+                        }
+                      : undefined
+                  }
+                >
+                  {cols.map((c, j) => (
+                    <td key={c.key} {...props(c, j)}>
+                      <div className="cell">{c.render(r)}</div>
+                    </td>
+                  ))}
+                </tr>
+                {detail && (
+                  <tr className="grid-detail">
+                    <td colSpan={cols.length}>{detail}</td>
+                  </tr>
+                )}
+              </Fragment>
+            )
+          })}
         </tbody>
       </table>
       {!rows.length && (empty ?? <Empty />)}

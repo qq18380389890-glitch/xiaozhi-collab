@@ -17,6 +17,7 @@ import {
   cx,
 } from './ui'
 import { PeoplePicker, personLabel } from './PeoplePicker'
+import { draftKey } from '../services/space'
 import * as I from '../icons'
 
 export type Scope = Pick<TaskSpec, 'audience' | 'managers' | 'pms'>
@@ -28,7 +29,7 @@ export function useTemplateDraft<T extends Config>(
   close: () => void,
   firstStep = 0,
 ) {
-  const slot = 'xz-template-1:' + base.category + ':' + (base.id || 'new')
+  const slot = draftKey(base.category, base.id)
   const [cached, read] = useState<Draft<T> | undefined>(() => {
     try {
       const draft = JSON.parse(sessionStorage.getItem(slot) || 'null') as Draft<T> | null

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { app, useApp, useData } from '../store'
 import type { ViewMode, SavedView, ViewPrefs, TrackKind, SortRule, Workspace } from '../domain/types'
 import { matches, textMatch, who, verName, today, compareItems, ticketStatus } from '../domain/utils'
@@ -142,14 +142,26 @@ function viewOptions(v: ViewPrefs): ViewPrefs {
     headers: v.headers || {},
   }
 }
+const compactVersion = () => window.innerWidth <= 1200
+function subscribeWidth(changed: () => void) {
+  window.addEventListener('resize', changed)
+  return () => window.removeEventListener('resize', changed)
+}
+function preferencesKey(kind: TrackKind, version: string | undefined, id: string) {
+  return (kind === '任务' ? 'task_' : 'bug_') + (version ? version + '_' : '') + id
+}
 export function Tracker({ kind, version }: { kind: TrackKind; version?: string }) {
   const w = useData(),
     sub = useApp((s) => s.route.sub)
-  const [local, switchTo] = useState('all'),
-    [side, show] = useState(() => typeof window !== 'undefined' && window.innerWidth > 1200)
+  const [local, switchTo] = useState('all')
+  const narrow = useSyncExternalStore(subscribeWidth, compactVersion, () => false)
+  const [docked, dock] = useState(true)
+  const [overlay, reveal] = useState(false)
+  const side = narrow ? overlay : docked
+  const show = narrow ? reveal : dock
   const views = viewList(w, kind)
   const active = views.find((v) => v.id === (version ? local : sub)) || views[version ? 0 : 1]
-  const key = (kind === '任务' ? 'task_' : 'bug_') + (version ? version + '_' : '') + active.id
+  const key = preferencesKey(kind, version, active.id)
   const custom = w.views.some((v) => v.id === active.id)
   const prefs = viewOptions(((!custom || version) && w.viewPreferences?.[key]) || active)
   return (
@@ -167,7 +179,7 @@ export function Tracker({ kind, version }: { kind: TrackKind; version?: string }
       go={(id) => {
         if (version) {
           switchTo(id)
-          if (window.innerWidth <= 1200) show(false)
+          reveal(false)
         } else app().go(kind, { sub: id })
       }}
     />
@@ -249,7 +261,10 @@ function List({ kind, views, active, version, side, show, prefs, prefKey, custom
     dismiss(false)
     select([])
   }
-  const closeSide = () => useApp.setState({ mobileSide: false })
+  const closeSide = () => {
+    useApp.setState({ mobileSide: false })
+    if (version && compactVersion()) show(false)
+  }
   function create() {
     closeSide()
     setSave({ ...draft, mode, kind, scope: '个人', id: '', name: '' })
@@ -359,8 +374,19 @@ function List({ kind, views, active, version, side, show, prefs, prefKey, custom
       views={views}
       active={active}
       change={go}
-      create={create}
+      create={() => {
+        closeSide()
+        setSave({ ...draft, mode, kind, scope: '公共', id: '', name: '' })
+      }}
       collapse={version ? () => show(false) : undefined}
+      duplicate={(v) => {
+        closeSide()
+        const options =
+          v.id === active.id
+            ? { ...draft, mode }
+            : viewOptions(w.viewPreferences?.[preferencesKey(kind, version, v.id)] || v)
+        setSave({ ...v, ...options, id: '', name: v.name.slice(0, 12) + ' 副本' })
+      }}
       edit={(v) => {
         closeSide()
         setSave(v)
@@ -546,6 +572,7 @@ function List({ kind, views, active, version, side, show, prefs, prefKey, custom
             headers={ordered}
             selection={work ? undefined : { ids: chosen.map((i) => i.id), set: select }}
             expanded={expand}
+            versionTickets={!!version}
             empty={
               <Empty title={'没有符合条件的' + kind} note="试试清除关键词或调整筛选条件">
                 <Button
@@ -561,6 +588,24 @@ function List({ kind, views, active, version, side, show, prefs, prefKey, custom
           />
         )}
       </div>
+      {version && (
+        <footer className="version-totals" aria-label={'版本' + kind + '总量统计'}>
+          <span className="ell">
+            {verName(w, version)} 版本{kind}总量统计
+          </span>
+          {(task ? ['待启动', '进行中', '已完成'] : ['打开', '缺陷处理中', '回归验证中', '关闭']).map(
+            (state) => (
+              <span key={state}>
+                <span className="muted">{state === '待启动' ? '未开始' : state}</span>{' '}
+                {inScope.filter((i) => i.status === state).length}
+              </span>
+            ),
+          )}
+          <span>
+            <span className="muted">总数</span> {inScope.length}
+          </span>
+        </footer>
+      )}
       {matrix && (
         <ChangeMatrix
           rows={chosen.length ? chosen : items}
