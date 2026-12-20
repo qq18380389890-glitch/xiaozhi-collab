@@ -1,0 +1,258 @@
+.matrix-dialog.dialog {
+  width: min(1720px, calc(100vw - 200px));
+  height: min(758px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
+}
+.matrix-dialog.version-dialog .dialog-body {
+  padding: 15px 24px 38px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.matrix-layout {
+  --check: 48px;
+  --id: 86px;
+  --title: 320px;
+  --value: 220px;
+  --state: 134px;
+  --add: 56px;
+  width: fit-content;
+  max-width: 100%;
+  height: 100%;
+  display: flex;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.matrix-grid {
+  min-width: 0;
+  overflow: auto;
+}
+.matrix-grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 0;
+  height: 100%;
+  color: var(--ink);
+}
+.matrix-grid .m-select {
+  width: var(--check);
+}
+.matrix-grid .m-id {
+  width: var(--id);
+}
+.matrix-grid .m-title {
+  width: var(--title);
+}
+.matrix-grid .m-value {
+  width: var(--value);
+}
+.matrix-grid .m-state {
+  width: var(--state);
+}
+.matrix-grid :is(td, th) {
+  height: 41px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 15px;
+  text-align: left;
+  font-weight: 400;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: white;
+  vertical-align: middle;
+}
+.matrix-grid .m-pin {
+  position: sticky;
+  z-index: 2;
+}
+.matrix-grid .first {
+  left: 0;
+}
+.matrix-grid .second {
+  left: var(--check);
+}
+.matrix-grid .third {
+  left: calc(var(--check) + var(--id));
+}
+.matrix-grid .third,
+.matrix-grid .first[colspan] {
+  box-shadow: 4px 0 5px #313f5618;
+}
+.matrix-grid .m-fill td {
+  height: 100%;
+  border-bottom: 0;
+  border-right: 0;
+}
+.matrix-grid .m-fill .first {
+  border-right: 1px solid var(--line);
+}
+.matrix-grid .first:not([colspan]) {
+  text-align: center;
+  padding: 0;
+}
+.matrix-grid .third .blue {
+  max-width: 100%;
+  display: block;
+  text-align: left;
+}
+.matrix-grid th,
+.matrix-grid tfoot td {
+  color: var(--secondary);
+  position: sticky;
+  z-index: 3;
+}
+.matrix-grid th {
+  top: 0;
+  background: var(--soft);
+}
+.matrix-grid th[rowspan] {
+  height: 82px;
+}
+.matrix-grid thead tr + tr th {
+  top: 41px;
+}
+.matrix-grid tfoot td {
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.matrix-grid tfoot .first,
+.matrix-grid thead th.m-pin {
+  z-index: 4;
+}
+.matrix-grid tbody tr:not(.m-fill):hover td {
+  background: var(--hover);
+}
+.matrix-grid tr.unchecked :is(td, span, button) {
+  color: var(--muted);
+}
+.matrix-grid tr.unchecked td {
+  background: var(--soft);
+}
+.matrix-grid :is(td, th):last-child {
+  border-right: 0;
+}
+.matrix-grid .check input {
+  width: 13px;
+  height: 13px;
+}
+.matrix-grid .check {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.matrix-grid .third .blue:hover {
+  text-decoration: underline;
+}
+.m-add {
+  flex: 0 0 var(--add);
+  min-width: var(--add);
+  height: 100%;
+  border-left: 1px solid var(--line);
+  color: var(--secondary);
+  background: white;
+}
+.m-add:hover,
+.m-add[data-state='open'] {
+  color: var(--blue);
+  background: var(--tag);
+}
+.matrix-editor.popover {
+  padding: 0;
+  max-height: min(610px, calc(100dvh - 26px));
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.matrix-editor > .col {
+  padding: 12px 12px 18px;
+  gap: 22px;
+  overflow: auto;
+}
+.matrix-editor footer {
+  padding: 6px 12px 6px 8px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+  flex-shrink: 0;
+}
+.matrix-editor footer .btn:not(.icon-button) {
+  min-width: 56px;
+  height: 28px;
+}
+.matrix-editor textarea {
+  min-height: 64px;
+}
+@media (max-width: 1120px) {
+  .matrix-dialog.dialog {
+    width: calc(100vw - 80px);
+  }
+  .matrix-layout {
+    --add: 42px;
+  }
+}
+@media (max-width: 1120px) and (min-width: 960px) {
+  .matrix-dialog.dialog {
+    width: calc(100vw - 200px);
+  }
+  .matrix-dialog.version-dialog .dialog-body {
+    padding-right: 0;
+  }
+  .matrix-layout {
+    --add: 36px;
+    --title: 290px;
+    --value: 188px;
+    --state: 120px;
+  }
+  .matrix-grid :is(td, th) {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 959px) {
+  .matrix-dialog.dialog {
+    width: calc(100vw - 24px);
+  }
+  .matrix-layout {
+    --check: 36px;
+    --id: 74px;
+    --title: 166px;
+    --value: 192px;
+    --state: 125px;
+  }
+  .matrix-grid :is(td, th) {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 720px) {
+  .matrix-dialog.version-dialog .dialog-body {
+    padding: 6px 12px 14px;
+  }
+  .matrix-dialog.version-dialog .dialog-foot {
+    padding-inline: 12px;
+  }
+  .matrix-dialog.version-dialog .dialog-foot .btn {
+    min-width: 55px;
+  }
+  .matrix-layout {
+    --check: 34px;
+    --id: 74px;
+    --title: 150px;
+    --add: 36px;
+  }
+  .matrix-grid :is(td, th) {
+    font-size: 13px;
+  }
+  .matrix-grid .third,
+  .matrix-grid th.third.m-pin {
+    left: auto;
+    box-shadow: none;
+  }
+  .matrix-grid .first[colspan] {
+    left: 0;
+  }
+  .matrix-grid .second {
+    box-shadow: 4px 0 5px #313f5618;
+  }
+}

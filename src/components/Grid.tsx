@@ -90,7 +90,12 @@ export function Grid<T>({
               onDoubleClick={
                 onRow
                   ? (e) => {
-                      if (!(e.target as Element).closest('button,input,a,select,label')) onRow(r)
+                      if (
+                        !(e.target as Element).closest(
+                          'button,input,a,select,label,textarea,[data-edit]',
+                        )
+                      )
+                        onRow(r)
                     }
                   : undefined
               }

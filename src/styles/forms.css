@@ -335,6 +335,7 @@
   background: var(--soft);
   overflow: auto;
 }
+.preview-file video,
 .preview-file img {
   max-width: 100%;
   max-height: calc(100dvh - 235px);
@@ -460,7 +461,7 @@
   .basic-fields .row.g12 {
     gap: 8px;
   }
-  .basic-fields .row .select-wrap select {
+  .basic-fields .row .select-wrap .pick-trigger {
     padding-inline: 8px 19px;
   }
   .flow-bar {
@@ -505,5 +506,142 @@
   }
   .draft-table th:nth-child(3) {
     width: 200px;
+  }
+}
+.fields-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.fields-stack > * {
+  flex: none;
+}
+.custom-field .field-label small {
+  font-size: 12px;
+  max-width: 65%;
+  margin-left: 9px;
+}
+.custom-field > .field-label + div > .check {
+  min-height: 30px;
+  line-height: 22px;
+}
+.flat-choices {
+  gap: 8px 18px;
+  min-height: 36px;
+}
+.standard-modal .dialog-head {
+  padding: 20px 24px 10px;
+  border: none;
+}
+.standard-modal .dialog-head h2 {
+  font-size: 24px;
+  line-height: 34px;
+}
+.standard-modal .dialog-body {
+  padding-top: 14px;
+  padding-bottom: 38px;
+}
+.missing-modal {
+  max-height: min(calc(100dvh - clamp(32px, 17.5dvh, 112px)), 820px);
+}
+.missing-modal .rich-editor {
+  min-height: 140px;
+}
+@media (max-width: 720px) {
+  .standard-modal .dialog-head {
+    padding: 14px 14px 6px;
+  }
+  .standard-modal .dialog-head h2 {
+    font-size: 19px;
+  }
+  .fields-stack {
+    gap: 17px;
+  }
+}
+.description-field {
+  min-height: 140px;
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid transparent;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 12px;
+  cursor: text;
+  white-space: normal;
+}
+.description-field:hover,
+.description-field:focus-visible,
+.description-draft .rich-editor {
+  border-color: var(--blue);
+}
+.rich-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 140px;
+  max-height: 420px;
+}
+.editor-writing {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.rich-editor .editor-writing textarea,
+.rich-editor .editor-writing .rich-copy {
+  min-height: 72px;
+  padding: 12px 14px 2px;
+  display: block;
+  height: auto;
+  resize: none;
+  line-height: 22px;
+  overflow: auto;
+}
+.rich-editor .editor-count {
+  display: block;
+  text-align: right;
+  padding: 0 14px 6px;
+  font-size: 12px;
+}
+.rich-editor > .row {
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 5px 10px 12px;
+}
+.rich-editor .btn-primary {
+  color: white;
+}
+.rich-editor > .row .row > .btn {
+  min-width: 82px;
+}
+.description-files .file-list {
+  max-width: min(100%, 300px);
+  padding: 12px 12px 0;
+  color: var(--blue);
+}
+.description-draft .draft-tiles {
+  margin: 12px;
+}
+.description-draft .draft-tiles .file-tile {
+  width: min(280px, 90%);
+}
+.description-draft .draft-tiles .tile-face {
+  aspect-ratio: 1.6;
+}
+.description-draft .draft-tiles .tile-face img {
+  object-fit: contain;
+}
+.description-draft .draft-tiles small {
+  display: none;
+}
+.rich-editor .icon-button {
+  min-width: 0;
+  width: 28px;
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .rich-editor .icon-button {
+    width: 24px;
+  }
+  .rich-editor > .row {
+    padding-inline: 4px;
   }
 }

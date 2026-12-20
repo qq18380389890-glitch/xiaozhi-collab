@@ -46,7 +46,7 @@ function Rail() {
         ))}
       </nav>
       <div className="silo-bottom">
-        <button title="快捷操作" aria-label="快捷操作" onClick={() => app().show('快捷操作')}>
+        <button data-tip="快捷操作" aria-label="快捷操作" onClick={() => app().show('快捷操作')}>
           <img src={asset('launch.png')} width="31" height="31" alt="" />
         </button>
         <IconButton icon={I.GearSix} size={21} label="项目设置" onClick={() => app().go('设置')} />
@@ -164,7 +164,7 @@ export function Shell({ children }: { children: ReactNode }) {
             className="global-search"
             onClick={() => app().show('搜索')}
             aria-label="全局搜索"
-            title="搜索任务、缺陷、管线（Ctrl + K）"
+            data-tip="搜索任务、缺陷、管线（Ctrl + F / Ctrl + K）"
           >
             <I.MagnifyingGlass size={16} />
             <span>Ctrl+F搜索</span>
@@ -172,7 +172,11 @@ export function Shell({ children }: { children: ReactNode }) {
           <Dropdown
             width={175}
             items={[
-              { label: '新建任务', icon: I.CheckCircle, onClick: () => app().edit({ kind: '任务' }) },
+              {
+                label: '新建任务',
+                icon: I.CheckCircle,
+                onClick: () => app().edit({ kind: '任务', pickType: true }),
+              },
               { label: '新建缺陷', icon: I.Bug, onClick: () => app().edit({ kind: '缺陷' }) },
               {
                 label: '新建管线实例',
@@ -257,11 +261,26 @@ export function Shell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="tools">
-            <button type="button" onClick={() => app().show('帮助')}>
-              <I.Question size={16} />
-              帮助
-            </button>
-            <NavLink name="设置" current={route.area} />
+            {route.area === '设置' && (route.sub === '字段管理' || route.sub === '版本模版配置') ? (
+              <div className="row settings-mode">
+                <strong>设置</strong>
+                <IconButton
+                  icon={I.X}
+                  variant="plain"
+                  size={18}
+                  label="关闭设置，回到工作台"
+                  onClick={() => app().go('工作台')}
+                />
+              </div>
+            ) : (
+              <>
+                <button type="button" onClick={() => app().show('帮助')}>
+                  <I.Question size={16} />
+                  帮助
+                </button>
+                <NavLink name="设置" current={route.area} />
+              </>
+            )}
           </div>
         </div>
         <main className="main-area">{children}</main>
@@ -269,10 +288,18 @@ export function Shell({ children }: { children: ReactNode }) {
     </div>
   )
 }
-export function SideTitle({ title, action }: { title: string; action?: ReactNode }) {
+export function SideTitle({
+  title,
+  action,
+  collapse = toggleSide,
+}: {
+  title: string
+  action?: ReactNode
+  collapse?: () => void
+}) {
   return (
     <div className="side-title">
-      <button title="收起视图列表" className="row" onClick={toggleSide}>
+      <button data-tip="收起视图列表" aria-label={'收起' + title} className="row" onClick={collapse}>
         <I.TextIndent size={18} />
         <strong>{title}</strong>
       </button>

@@ -1,25 +1,12 @@
+import { VersionEditor } from './VersionEditor'
 import { useState } from 'react'
 import { app, useApp, useData } from '../store'
-import { me, type Version } from '../domain/types'
-import { addDays, dateStr, ended, today } from '../domain/utils'
-import {
-  Button,
-  Confirm,
-  cx,
-  DateRange,
-  Field,
-  Fold,
-  IconButton,
-  Input,
-  Modal,
-  MemberSelect,
-  Popover,
-  Select,
-  Status,
-  Tabs,
-} from '../components/ui'
+import type { Version } from '../domain/types'
+import { dateStr, ended } from '../domain/utils'
+import { Button, Confirm, cx, Fold, IconButton, Status, Tabs } from '../components/ui'
 import { RecoverSide, SideTitle, Split } from '../components/Shell'
-import { Activity } from '../components/Activity'
+import { VersionScope, VersionActivity } from './VersionActivity'
+import { ReportPreview } from './Reports'
 import Overview from './Overview'
 import { Tracker } from './Tracker'
 import * as I from '../icons'
@@ -61,8 +48,8 @@ function VersionSide({ id, go, create }: { id: string; go: (id: string) => void;
                 toggle={() => collapse(open ? [...folded, label] : folded.filter((x) => x !== label))}
               >
                 <I.Trophy size={17} weight="fill" color="#fd8b03" />
-                <span className="ell" title={label}>
-                  {label}
+                <span className="ell" data-tip={label || '未关联里程碑'}>
+                  {label || '未关联里程碑'}
                 </span>
               </Fold>
               {open &&
@@ -73,7 +60,7 @@ function VersionSide({ id, go, create }: { id: string; go: (id: string) => void;
                     <button
                       className={cx('version-row col', id === v.id && 'active')}
                       key={v.id}
-                      title={v.name}
+                      data-tip={v.name}
                       onClick={() => go(v.id)}
                     >
                       <span className="row g4">
@@ -117,13 +104,15 @@ export default function Versions() {
         w.versions.find((x) => x.status === '进行中') ||
         w.versions[0]
   const id = v?.id || 'pending'
+  const [report, preview] = useState(false),
+    [nodes, showNodes] = useState(false)
   const [edit, set] = useState<Version | 'create'>(),
     [action, ask] = useState<VersionEvent>()
   const items = v ? tabs : (['任务', '缺陷'] as const)
   const section = items.find((s) => s === route.sub) || items[0]
   const go = (sub: Tab) => app().go('版本', { v: id, sub })
   const open = (next: string) => app().go('版本', { v: next })
-  const logs = w.logs.filter((l) => l.action === 'scope' && (l.from === id || l.to === id))
+  const [logging, showLogs] = useState(false)
   const tasks = w.items.filter((i) => i.kind === '任务' && i.version === id)
   const unfinished = tasks.filter((i) => !ended(i)).length
   const complete = v?.status === '已完成'
@@ -168,7 +157,7 @@ export default function Versions() {
       <div className="panel content-panel version-panel">
         <div className="version-bar row">
           <RecoverSide />
-          <strong className="ell" title={v?.name}>
+          <strong className="ell" data-tip={v?.name}>
             {v?.name || '待规划'}
           </strong>
           {v && (
@@ -180,41 +169,46 @@ export default function Versions() {
           )}
           <Tabs items={items} value={section} set={go} label="版本栏目" />
           <div className="push version-actions row">
-            <Popover
-              align="end"
-              width={280}
-              content={
-                <div className="col">
-                  <strong>版本说明</strong>
-                  <p className="secondary">
-                    {v
-                      ? '锁定移入和移出可独立控制。封版会记录任务快照，版本完成后范围保持锁定。'
-                      : '这里汇总了还没有安排版本的任务和缺陷。'}
-                  </p>
-                </div>
-              }
-            >
-              <IconButton icon={I.Info} label="版本说明" small />
-            </Popover>
-            <IconButton icon={I.FilePlus} label="新增版本" small onClick={() => set('create')} />
+            {v && (
+              <IconButton
+                small
+                icon={I.PresentationChart}
+                label="一键生成报告"
+                onClick={() => preview(true)}
+              />
+            )}
+            {report && v && <ReportPreview version={v} close={() => preview(false)} />}
+
+            {v && (
+              <>
+                <span className="vline" />
+                <IconButton
+                  icon={I.BookBookmark}
+                  label="日志信息"
+                  small
+                  onClick={() => showLogs(true)}
+                />
+              </>
+            )}
           </div>
         </div>
         {section === '概览' && v ? (
           <Overview
             version={v}
+            edit={() => set(v)}
+            nodes={() => showNodes(true)}
             seal={() => ask('封版')}
             go={go}
             finish={() => ask(v.status === '未开始' ? '启动' : '完成')}
           />
         ) : section === '范围变更记录' ? (
-          <div className="scope-page with-scroll">
-            <h3>范围变更记录</h3>
-            <Activity logs={logs} showItem />
-          </div>
+          <VersionScope key={id} version={id} />
         ) : (
           <Tracker version={id} kind={section === '缺陷' ? '缺陷' : '任务'} />
         )}
       </div>
+      {logging && v && <VersionActivity version={v} close={() => showLogs(false)} />}
+      {nodes && v && <VersionEditor initial={v} nodesOnly close={() => showNodes(false)} />}
       {edit && (
         <VersionEditor
           initial={edit === 'create' ? undefined : edit}
@@ -255,165 +249,5 @@ export default function Versions() {
         </Confirm>
       )}
     </Split>
-  )
-}
-function VersionEditor({
-  initial,
-  close,
-  open,
-}: {
-  initial?: Version
-  close: () => void
-  open: (id: string) => void
-}) {
-  const w = useData(),
-    pending = useApp((s) => s.pending)
-  const branches = [
-    ...new Set(
-      w.configs.filter((f) => f.category === '版本模版配置' && f.active).flatMap((f) => f.options),
-    ),
-  ]
-  const [v, change] = useState<Version>(
-    initial || {
-      id: '',
-      name: '',
-      milestone: w.versions[0]?.milestone || '项目迭代',
-      start: today(),
-      end: addDays(13),
-      freeze: addDays(11),
-      branch: branches[0] || 'Weekly',
-      owner: me,
-      description: '',
-      lockIn: false,
-      lockOut: false,
-      status: '未开始',
-    },
-  )
-  const [submitted, submit] = useState(false)
-  const update = (p: Partial<Version>) => change({ ...v, ...p })
-  const invalid = !v.name.trim()
-    ? '请填写版本名称'
-    : !v.milestone.trim()
-      ? '请填写关联里程碑'
-      : !v.branch.trim()
-        ? '请填写提交分支'
-        : !v.start || !v.freeze || !v.end || v.freeze < v.start || v.freeze > v.end
-          ? '封版时间须在计划周期内'
-          : ''
-  async function save() {
-    submit(true)
-    if (invalid) return
-    const r = await app().send(
-      {
-        type: 'version',
-        value: { ...v, name: v.name.trim(), milestone: v.milestone.trim(), branch: v.branch.trim() },
-      },
-      '版本已保存',
-    )
-    if (r?.created) {
-      open(r.created)
-      close()
-    }
-  }
-  return (
-    <Modal
-      title={initial ? '编辑版本' : '新建版本'}
-      width={572}
-      onClose={close}
-      footer={
-        <>
-          <Button onClick={close}>取消</Button>
-          <Button variant="primary" busy={pending} onClick={save}>
-            保存
-          </Button>
-        </>
-      }
-    >
-      <div className="dialog-body col g16">
-        <Field label="版本名称" required>
-          <Input
-            aria-label="版本名称"
-            data-autofocus
-            maxLength={40}
-            value={v.name}
-            placeholder="请输入"
-            onChange={(e) => update({ name: e.target.value })}
-          />
-        </Field>
-        <Field label="关联里程碑" required>
-          <Input
-            list="milestones"
-            aria-label="关联里程碑"
-            maxLength={40}
-            value={v.milestone}
-            onChange={(e) => update({ milestone: e.target.value })}
-          />
-          <datalist id="milestones">
-            {[...new Set(w.versions.map((x) => x.milestone))].map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
-        </Field>
-        <div className="row">
-          <Field className="grow" label="版本负责人" required>
-            <MemberSelect label="版本负责人" value={v.owner} onChange={(owner) => update({ owner })} />
-          </Field>
-          <Field className="grow" label="版本状态">
-            <Select
-              label="版本状态"
-              value={v.status}
-              onChange={(status) => update({ status })}
-              options={v.status === '已完成' ? ['已完成'] : ['未开始', '进行中']}
-              disabled={v.status === '已完成'}
-            />
-          </Field>
-        </div>
-        <Field label="计划周期" required>
-          <DateRange
-            start={v.start}
-            end={v.end}
-            set={(start, end) => update({ start, end })}
-            label="计划周期"
-          />
-        </Field>
-        <div className="row">
-          <Field label="计划封版时间" required className="grow">
-            <Input
-              type="date"
-              aria-label="计划封版时间"
-              value={v.freeze}
-              onChange={(e) => update({ freeze: e.target.value })}
-            />
-          </Field>
-          <Field label="提交分支" required className="grow">
-            <Input
-              list="branches"
-              aria-label="提交分支"
-              maxLength={30}
-              value={v.branch}
-              onChange={(e) => update({ branch: e.target.value })}
-            />
-            <datalist id="branches">
-              {branches.map((x) => (
-                <option key={x} value={x} />
-              ))}
-            </datalist>
-          </Field>
-        </div>
-        <Field label="版本描述">
-          <textarea
-            aria-label="版本描述"
-            maxLength={1000}
-            value={v.description}
-            onChange={(e) => update({ description: e.target.value })}
-          />
-        </Field>
-        {invalid && submitted && (
-          <div className="form-alert" role="alert">
-            {invalid}
-          </div>
-        )}
-      </div>
-    </Modal>
   )
 }

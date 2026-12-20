@@ -1,0 +1,237 @@
+/* Spreadsheet cells keep the row height fixed. The active control is a portal above sticky cells. */
+.grid td:has(.edit-target) {
+  padding: 0;
+  position: relative;
+}
+.grid td.freeze-start:has(.edit-target) {
+  position: sticky;
+}
+.edit-target,
+.edit-display {
+  min-width: 0;
+  max-width: 100%;
+}
+.edit-target {
+  display: flex;
+  align-items: center;
+  position: relative;
+  height: calc(var(--row) - 1px);
+  padding: 0 15px;
+  outline: none;
+}
+.edit-target:is(:focus, :focus-within, .editing) {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.edit-display {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edit-display > .ell {
+  display: block;
+}
+.edit-target .edit-affordance {
+  visibility: visible;
+  opacity: 0;
+  z-index: 1;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  color: #979fb1;
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.edit-target:is(:hover, :focus-within, .editing) .edit-affordance {
+  opacity: 1;
+}
+.edit-target:is(:hover, :focus-within, .editing):not(.check-cell) {
+  padding-right: 33px;
+}
+.edit-target > .edit-affordance:hover {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.edit-target:has(.ticket-more) .ticket-more {
+  margin-left: auto;
+}
+.cell-surface {
+  z-index: 2050;
+  background: white;
+  box-shadow: 0 3px 10px #283d5412;
+  width: max(var(--radix-popover-trigger-width), 280px);
+  max-width: calc(100vw - 14px);
+  outline: none;
+}
+.cell-surface textarea,
+.cell-surface .date-range,
+.cell-surface .select-wrap .pick-trigger,
+.cell-surface .select-wrap .pick-trigger[aria-expanded] {
+  min-height: 41px;
+  height: 41px;
+  line-height: 22px;
+  outline: none;
+  border: 1px solid var(--blue);
+  box-shadow: none;
+  border-radius: 0;
+  padding-left: 14px;
+  color: var(--ink);
+}
+.cell-surface textarea {
+  display: block;
+  padding: 8px 14px;
+  resize: none;
+  overflow: auto;
+  max-height: min(800px, 75dvh);
+  overflow-wrap: anywhere;
+  field-sizing: content;
+  height: auto;
+}
+.cell-surface .date-range > input {
+  padding: 0;
+  font-size: 14px;
+}
+.cell-surface .pick-end {
+  height: 24px;
+  width: 24px;
+  right: 6px;
+  display: grid;
+  place-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+.cell-surface .pick-trigger[aria-expanded='true'] .pick-end svg {
+  transform: rotate(180deg);
+}
+.inline-menu,
+.cell-surface ~ .cal-panel {
+  z-index: 2100;
+}
+.cell-tag,
+.inline-picker .pick-tags .pick-chip,
+.tag-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cell-tag,
+.inline-picker .pick-tags .pick-chip {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 14px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.cell-tag:has(.avatar),
+.inline-picker .pick-tags .pick-chip:has(.avatar) {
+  padding-left: 3px;
+}
+.inline-menu .pick-row {
+  height: 36px;
+  min-height: 36px;
+}
+.inline-menu .pick-row:not(:has(.cell-tag)) {
+  justify-content: flex-start;
+}
+.inline-menu .pick-row:is(:hover, .pick-active) .cell-tag {
+  background: white;
+}
+.tag-strip {
+  display: flex;
+  overflow: hidden;
+}
+.tag-strip > .chip {
+  flex: none;
+  min-width: 25px;
+}
+.cell-surface .pick-tags {
+  padding-left: 6px;
+}
+.cell-surface .inline-picker .pick-tags .pick-chip {
+  max-width: 160px;
+}
+.rich-popup .dialog-head {
+  padding: 18px 23px 6px;
+  min-height: 58px;
+}
+.rich-popup .dialog-head h2 {
+  font-size: 23px;
+}
+.rich-popup .dialog-body {
+  padding: 14px 22px 0;
+}
+.rich-popup .rich-editor {
+  border: 0;
+  min-height: 194px;
+  display: flex;
+  flex-direction: column;
+}
+.rich-popup .rich-editor textarea,
+.rich-popup .rich-editor .rich-copy {
+  flex: 1;
+  min-height: 160px;
+  padding: 5px;
+}
+.rich-popup .dialog-foot {
+  padding-top: 5px;
+  min-height: 48px;
+  border-top: 0;
+}
+.rich-popup .dialog-foot > .btn:not(.btn-link) {
+  min-width: 80px;
+}
+.rich-popup .rich-upload .drop-area,
+.rich-popup .rich-upload .muted {
+  display: none;
+}
+.rich-popup .rich-editor > .row {
+  padding-inline: 0;
+}
+@media (max-width: 1500px) {
+  .edit-target {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 1160px) {
+  .grid td.freeze-start.cell-name:has(.edit-target) {
+    position: relative;
+  }
+}
+@media (hover: none) {
+  .edit-target .edit-affordance:focus-visible {
+    opacity: 1;
+  }
+}
+.cell-surface .select-wrap {
+  width: 100%;
+  display: block;
+}
+.cell-surface .pick-box {
+  width: 100%;
+}
+.cell-surface .inline-picker:not(.pick-many) .pick-trigger > span.ell {
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  display: inline-block;
+  line-height: 26px;
+}
+.cell-surface .inline-picker .pick-trigger:has(.avatar) > span.ell {
+  padding-left: 26px;
+  margin-left: -28px;
+}
+.cell-surface .pick-trigger > .avatar {
+  z-index: 1;
+}

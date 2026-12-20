@@ -1,10 +1,12 @@
 import type { Issue, Workspace, Pipeline, Ticket } from './types'
-import { diffDays } from './utils'
+import { asNodes, graphError } from './graph'
+import { diffDays, isSet } from './utils'
 export class RuleError extends Error {}
 export function ensure(ok: unknown, msg: string): asserts ok {
   if (!ok) throw new RuleError(msg)
 }
 export function checkPipeline(p: Pipeline) {
+  if (p.ownerIds) ensure(p.ownerIds.length === new Set(p.ownerIds).size, '实例负责人不能重复')
   ensure(p.stages.length > 0 && p.stages.length <= 16, '管线需要 1 至 16 个阶段')
   const seen = new Set<string>()
   for (const stage of p.stages) {
@@ -33,6 +35,8 @@ export function checkPipeline(p: Pipeline) {
 }
 export function checkTickets(ts: Ticket[]) {
   ensure(new Set(ts.map((t) => t.id)).size === ts.length, '工单编号不能重复')
+  const error = graphError(asNodes(ts))
+  ensure(!error, error)
   for (const t of ts) {
     ensure(
       [t.actual, t.planned].every((value) => value >= 0 && value <= 10000 && value % 0.5 === 0),
@@ -43,8 +47,9 @@ export function checkTickets(ts: Ticket[]) {
   }
 }
 export function checkIssue(w: Workspace, i: Issue) {
+  ensure(!i.unscheduled || i.kind === '缺陷', '仅缺陷可保留空排期')
   ensure(i.title.trim().length > 0 && i.title.length <= 120, '名称请填写 1 至 120 个字符')
-  ensure(i.description.trim().length > 0, '请填写描述')
+  ensure(i.kind === '缺陷' || i.kind === '管线实例' || i.description.trim().length > 0, '请填写描述')
   ensure(
     i.start <= i.end && diffDays(i.end, i.start) <= 730,
     '结束时间应不早于开始时间，且排期不超过两年',
@@ -56,7 +61,8 @@ export function checkIssue(w: Workspace, i: Issue) {
     '成员不可用，请重新选择',
   )
   ensure(!i.version || w.versions.some((v) => v.id === i.version), '所属版本不存在')
-  if (i.kind === '任务' || i.kind === '管线实例') ensure(i.tickets.length, '至少保留一个工单')
+  if ((i.kind === '任务' && !isSet(i)) || i.kind === '管线实例')
+    ensure(i.tickets.length, '至少保留一个工单')
   if (i.kind === '管线实例') ensure(i.pipeline, '缺少管线编排')
   if (i.pipeline) {
     ensure(

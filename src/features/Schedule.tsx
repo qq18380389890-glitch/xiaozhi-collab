@@ -1,311 +1,417 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import dayjs from 'dayjs'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { app, openItem, useData } from '../store'
 import {
   Button,
   Check,
-  DateRange,
+  Confirm,
   Empty,
-  Fold,
   HoursCell,
   IconButton,
-  Popover,
-  Select,
+  Person,
   Status,
   Tabs,
   cx,
 } from '../components/ui'
-import { ItemLink } from '../components/Issues'
 import { RecoverSide } from '../components/Shell'
-import { addDays, current, dateStr, diffDays, range, today, who } from '../domain/utils'
-import type { Issue } from '../domain/types'
-import { peakDailyHours } from '../domain/workload'
+import { addDays, dateStr, diffDays, range, today, who } from '../domain/utils'
+import { type Issue, me } from '../domain/types'
+import { peakDailyHours, peakConcurrent, planningHours } from '../domain/workload'
+import {
+  ganttRows,
+  planningRows,
+  monthCaption,
+  periods,
+  presets,
+  scales,
+  type Period,
+  type Plan,
+  type Scale,
+} from '../domain/timeline'
 import * as I from '../icons'
-const scales = ['周', '月', '季', '年'] as const
-type Scale = (typeof scales)[number]
-const presets: Record<Scale, { step: number; width: number; size: number }> = {
-  周: { step: 1, width: 97, size: 14 },
-  月: { step: 1, width: 64, size: 31 },
-  季: { step: 7, width: 88, size: 15 },
-  年: { step: 30, width: 101, size: 13 },
-}
-type Period = { start: string; end: string; text: string; off: boolean; now: boolean }
-function periods(base: string, scale: Scale, count: number): Period[] {
-  return Array.from({ length: count }, (_, j) => {
-    const t = today(),
-      s =
-        scale === '年'
-          ? dayjs(base).startOf('month').add(j, 'month')
-          : dayjs(base).add(j * presets[scale].step, 'day')
-    const start = s.format('YYYY-MM-DD'),
-      end = (scale === '年' ? s.endOf('month') : s.add(presets[scale].step - 1, 'day')).format(
-        'YYYY-MM-DD',
-      )
-    return {
-      start,
-      end,
-      now: start <= t && end >= t,
-      off: ['周', '月'].includes(scale) && [0, 6].includes(s.day()),
-      text:
-        scale === '年'
-          ? s.format('YY 年 M 月')
-          : scale === '季'
-            ? s.format('M/D') + ' – ' + dayjs(end).format('M/D')
-            : s.format('DD') + (scale === '周' ? ' ' + '日一二三四五六'[s.day()] : ''),
-    }
-  })
-}
-function position(date: string, cells: Period[], end = false) {
-  const idx = cells.findIndex((c) => date <= c.end)
-  if (idx === -1) return cells.length
-  const cell = cells[idx]
+import {
+  FilterButton,
+  ScheduleFields,
+  defaultControls,
+  initialDates,
+  ScheduleLegend,
+  ScheduleOptions,
+  type ScheduleFilter,
+} from './ScheduleFilters'
+import { PlanBar, savePlan } from './PlanBar'
+
+const swap = (values: string[], key: string) =>
+  values.includes(key) ? values.filter((x) => x !== key) : [...values, key]
+function LoadLine({ rows, cells, hours }: { rows: Plan[]; cells: Period[]; hours: boolean }) {
+  const dated = rows.filter((r) => !r.unplanned)
   return (
-    idx +
-    Math.max(0, (diffDays(date, cell.start) + (end ? 1 : 0)) / (diffDays(cell.end, cell.start) + 1))
-  )
-}
-function TimelineBar({ i, cells, actual }: { i: Issue; cells: Period[]; actual: boolean }) {
-  const [delta, setDelta] = useState(0)
-  const start = useRef<number | null>(null)
-  const percent = (n: number) => (100 * n) / cells.length + '%'
-  const positionStyle = (a: number, b: number, min: number) => ({
-    left: 'calc(' + percent(a) + ' + 2px)',
-    width: 'max(' + min + 'px, calc(' + percent(b - a) + ' - 4px))',
-  })
-  const a = position(i.start, cells),
-    b = position(i.end, cells, true)
-  const active = position(i.began || i.start, cells),
-    end = position(i.finished || today(), cells, true)
-  const drag = (e: PointerEvent<HTMLButtonElement>) => {
-    if (start.current === null) return 0
-    const column = (e.currentTarget.parentElement?.clientWidth || 1) / cells.length
-    return Math.round((e.clientX - start.current) / column)
-  }
-  async function move(n: number) {
-    if (!n) return
-    const offset =
-      cells[0].start.slice(-2) === '01' && diffDays(cells[0].end, cells[0].start) > 26
-        ? dayjs(i.start).add(n, 'month').diff(dayjs(i.start), 'day')
-        : n * (diffDays(cells[0].end, cells[0].start) + 1)
-    await app().send(
-      {
-        type: 'patch',
-        ids: [i.id],
-        patch: { start: addDays(offset, i.start), end: addDays(offset, i.end) },
-      },
-      '排期已调整',
-    )
-  }
-  return (
-    <div className="timeline-bars">
-      {b > a && (
-        <button
-          type="button"
-          className={cx(
-            'timeline-bar',
-            i.status === '已完成' ? 'finished' : i.status === '待启动' ? 'waiting' : 'running',
-          )}
-          style={positionStyle(a + delta, b + delta, 16)}
-          title={i.title + ' · ' + range(i.start, i.end) + ' · 拖动调整，回车查看详情'}
-          aria-label={'调整排期 ' + i.title}
-          onPointerDown={(e) => {
-            if (e.button !== 0 || e.pointerType === 'touch') return
-            start.current = e.clientX
-            e.currentTarget.setPointerCapture(e.pointerId)
-          }}
-          onPointerMove={(e) => {
-            if (start.current !== null) setDelta(drag(e))
-          }}
-          onPointerCancel={() => {
-            start.current = null
-            setDelta(0)
-          }}
-          onPointerUp={(e) => {
-            if (start.current === null) return
-            const n = drag(e)
-            start.current = null
-            setDelta(0)
-            if (n) void move(n)
-            else openItem(i)
-          }}
-          onClick={(e) => {
-            if (
-              e.detail === 0 ||
-              ('pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch')
-            )
-              openItem(i)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-              e.preventDefault()
-              void move(e.key === 'ArrowLeft' ? -1 : 1)
-            }
-          }}
-        >
-          <span className="ell">{i.title}</span>
-          <small>
-            {i.actual}H / {i.planned}H
-          </small>
-        </button>
-      )}
-      {actual && i.began && end > active && (
-        <span
-          className="actual-bar"
-          style={positionStyle(active, end, 2)}
-          title={'实际运行 ' + range(i.began, i.finished)}
-        />
-      )}
+    <div className="time-track">
+      {cells.map((c) => {
+        const peak = peakDailyHours(dated, c.start, c.end)
+        const active = dated.filter((r) => r.start <= c.end && r.end >= c.start)
+        const count = active.length
+        const load = hours ? peak : peakConcurrent(active, c.start, c.end)
+        const info =
+          c.text +
+          ' · ' +
+          count +
+          ' 个工单 · 单日最高计划 ' +
+          Number(peak.toFixed(1)) +
+          ' 小时' +
+          (hours ? ' / 可排 ' + planningHours + ' 小时' : '')
+        return (
+          <span key={c.start} className={cx('time-cell', c.now && 'now')} data-tip={info}>
+            <i
+              className={cx(
+                'load-line',
+                load > 0 && 'occupied',
+                load > (hours ? planningHours : 1)
+                  ? 'over'
+                  : load === (hours ? planningHours : 1) && 'busy',
+              )}
+            >
+              {hours && count > 0 && (
+                <span>
+                  {peak.toFixed(1)}/{planningHours}
+                </span>
+              )}
+            </i>
+          </span>
+        )
+      })}
     </div>
   )
+}
+function CalendarLine({ cells, plan, leave }: { cells: Period[]; plan: Plan; leave?: string[] }) {
+  const [entry, setEntry] = useState('')
+  const free = cells.filter(
+    (c) =>
+      !leave?.some((date) => date >= c.start && date <= c.end) &&
+      (plan.unplanned || plan.start > c.end || plan.end < c.start),
+  )
+  const active = plan.unplanned
+    ? free.find((c) => c.start === entry) || free.find((c) => c.now) || free[0]
+    : undefined
+  function assign(date: string) {
+    void savePlan(plan, {
+      start: date,
+      end: plan.unplanned ? date : addDays(diffDays(plan.end, plan.start), date),
+    })
+  }
+  return (
+    <>
+      {cells.map((c) => {
+        const holiday = leave?.some((date) => date >= c.start && date <= c.end)
+        const editable = !holiday && (plan.unplanned || plan.start > c.end || plan.end < c.start)
+        const tip = (plan.unplanned ? '添加排期' : '移至') + ' ' + c.start
+        return (
+          <div
+            key={c.start}
+            className={cx('time-cell', c.off && 'weekend', holiday && 'leave', c.now && 'now')}
+            data-tip={holiday ? '请假' : undefined}
+          >
+            {editable &&
+              (plan.unplanned ? (
+                <button
+                  type="button"
+                  className="add-slot"
+                  aria-label={'将' + (plan.work?.name || plan.title) + '排到' + c.start}
+                  tabIndex={active === c ? 0 : -1}
+                  onClick={() => assign(c.start)}
+                  data-tip={tip}
+                  data-date={c.start}
+                  onKeyDown={(e) => {
+                    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+                    e.preventDefault()
+                    const target = free[free.indexOf(c) + (e.key === 'ArrowLeft' ? -1 : 1)]
+                    if (target) {
+                      setEntry(target.start)
+                      e.currentTarget
+                        .closest('.time-track')
+                        ?.querySelector<HTMLElement>('[data-date="' + target.start + '"]')
+                        ?.focus()
+                    }
+                  }}
+                />
+              ) : (
+                <span className="add-slot" data-tip={tip} onClick={() => assign(c.start)} aria-hidden />
+              ))}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+type TimelineProps = {
+  items: Issue[]
+  grouped?: boolean
+  filters?: ScheduleFilter
+  mine?: boolean
+  onPeriod?: (a: string, b: string) => void
+  showActual?: boolean
+  expand?: boolean
+  headers?: string[]
 }
 export function Timeline({
   items,
   grouped = true,
-  from,
-  until,
+  filters,
+  mine,
   onPeriod,
-}: {
-  items: Issue[]
-  grouped?: boolean
-  from?: string
-  until?: string
-  onPeriod?: (a: string, b: string) => void
-}) {
-  const w = useData()
-  const [scale, setScale] = useState<Scale>(grouped ? '周' : '月')
-  const [shift, setShift] = useState(0)
-  const [focusTick, refocus] = useState(0)
-  const [folded, setFolded] = useState<string[]>([])
-  const [extra, setExtra] = useState(false)
-  const [actual, setActual] = useState(false)
+  showActual = false,
+  expand = false,
+  headers,
+}: TimelineProps) {
+  const data = useData()
+  const [removing, remove] = useState<Plan>()
+  const [scale, setScale] = useState<Scale>(grouped && !mine ? '周' : '月')
+  const [cursor, setCursor] = useState(today()),
+    [tick, bump] = useState(0),
+    [folded, fold] = useState<string[]>([]),
+    [collapseAll, setCollapsed] = useState<boolean | undefined>(),
+    [personOverride, foldPerson] = useState<Record<string, boolean>>({}),
+    [full, more] = useState<string[]>([]),
+    [openSteps, steps] = useState<string[]>([]),
+    [selected, focus] = useState('')
+  const [controls, configure] = useState(defaultControls),
+    [pendingOnly, togglePending] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
-  const { width, step, size } = presets[scale]
-  const base = from || addDays(scale === '年' ? -96 : scale === '季' ? -35 : -5)
-  const span =
-    until && from
-      ? scale === '年'
-        ? 1 + dayjs(until).startOf('month').diff(dayjs(from).startOf('month'), 'month')
-        : Math.ceil((1 + diffDays(until, from)) / step)
-      : size
-  const count = Math.min(132, Math.max(1, span))
-  const periodStep = scale === '周' ? 7 : scale === '月' ? 30 : scale === '季' ? 91 : 365
-  function moveWindow(n: number) {
-    // The range may already include today while a narrow time grid is scrolled away.
-    if (n === 0) refocus((key) => key + 1)
+  const { width, advance, marker } = presets[scale]
+  const from = filters?.from,
+    until = filters?.to
+  const anchor = from && until && cursor >= from && cursor <= until ? cursor : from || cursor
+  const showCurrent = from && until && from <= today() && today() <= until
+  const lead = scale === '年' ? 335 : scale === '季' ? 35 : scale === '月' ? 10 : 5
+  const start = (scale === '周' && from) || addDays(-lead, showCurrent ? today() : anchor)
+  const finish = until || addDays(22, cursor)
+  const cells = useMemo(() => periods(start, finish, scale), [start, finish, scale])
+  const [windowRange, setWindowRange] = useState({ left: 0, right: cells.length })
+  const go = (date: string) => {
+    setCursor(date)
     if (onPeriod && from && until) {
-      const start =
-        n === 0 ? addDays(-Math.min(5, diffDays(until, from))) : addDays(n * periodStep, from)
-      onPeriod(start, addDays(diffDays(until, from), start))
-      setShift(0)
-    } else change(scale, n === 0 ? 0 : shift + n * periodStep)
+      const length = diffDays(until, from)
+      const first = addDays(-Math.min(5, length), date)
+      onPeriod(first, addDays(length, first))
+    }
+    bump((x) => x + 1)
   }
-  const cells = useMemo(() => periods(addDays(shift, base), scale, count), [base, scale, count, shift])
-  const anchor = dayjs(cells[0].start)
+  function move(n: number) {
+    if (n === 0) {
+      go(today())
+      return
+    }
+    if (onPeriod && from && until) {
+      const a = addDays(n * advance, from),
+        b = addDays(n * advance, until)
+      onPeriod(a, b)
+      setCursor(addDays(Math.min(5, diffDays(b, a)), a))
+      bump((x) => x + 1)
+    } else go(addDays(n * advance, cursor))
+  }
   useLayoutEffect(() => {
     const el = scroll.current
     if (!el) return
-    const todayIndex = cells.findIndex((c) => c.now)
-    const fixed = el.querySelector('.time-fixed')?.clientWidth || 0
-    const visible = el.clientWidth - fixed
-    const column = (el.querySelector('.time-track')?.clientWidth || 0) / cells.length
-    el.scrollLeft =
-      todayIndex >= 0 && visible < (todayIndex + 1) * column
-        ? Math.max(0, (todayIndex - Math.floor(Math.max(0, visible - column) / (2 * column))) * column)
-        : 0
-  }, [cells, focusTick])
-  const change = (s: Scale, n: number) => {
-    setScale(s)
-    setShift(n)
-    if (scroll.current) scroll.current.scrollLeft = 0
+    const column = el.querySelector<HTMLElement>('.time-fixed')
+    const track = el.querySelector<HTMLElement>('.time-track')
+    if (!column || !track) return
+    let span = 0,
+      unit = width,
+      previous = -1
+    const measureTrack = () => {
+      const x = Math.max(0, el.scrollLeft)
+      if (x === previous) return
+      previous = x
+      el.style.setProperty('--window-x', x + 'px')
+      const left = Math.floor((x / unit) * 4) / 4,
+        right = Math.ceil(((x + span) / unit) * 4) / 4
+      setWindowRange((old) => (old.left === left && old.right === right ? old : { left, right }))
+    }
+    const fit = () => {
+      const w = el.clientWidth - column.offsetWidth
+      if (w <= 0 || span === w) return
+      span = w
+      unit = track.clientWidth / cells.length || width
+      const now = cells.findIndex((c) => c.now)
+      el.style.setProperty('--window-size', w + 'px')
+      el.scrollLeft =
+        now >= 0 && w < (now + 1) * unit
+          ? Math.max(0, (now - Math.floor(Math.max(0, w - unit) / (2 * unit))) * unit)
+          : 0
+      previous = -1
+      measureTrack()
+    }
+    el.scrollLeft = 0
+    fit()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(fit)
+    observer?.observe(el)
+    observer?.observe(column)
+    el.addEventListener('scroll', measureTrack, { passive: true })
+    return () => {
+      observer?.disconnect()
+      el.removeEventListener('scroll', measureTrack)
+    }
+  }, [cells, tick, width])
+  function locate(date: string) {
+    const el = scroll.current
+    const at = cells.findIndex((c) => c.start <= date && date <= c.end)
+    if (!el || at < 0) return go(date)
+    const w = el.clientWidth - (el.querySelector('.time-fixed')?.clientWidth || 0)
+    const unit = (el.querySelector('.time-track')?.clientWidth || 0) / cells.length
+    el.scrollLeft = Math.round((at + 0.5) * unit - w / 2)
   }
+  const members = data.members.filter(
+    (m) =>
+      !m.removed &&
+      (mine
+        ? m.id === me
+        : !filters?.people.length ||
+          filters.people.some((id) => id === m.id || id === 'group:' + m.group)),
+  )
+  const expanded = openSteps
+  const collapsed = expand ? folded : items.map((i) => i.id).filter((id) => !folded.includes(id))
+  const plans = grouped
+    ? planningRows(items).filter(
+        (t) =>
+          (!filters?.status || t.status === filters.status) &&
+          (pendingOnly
+            ? t.unplanned
+            : !t.unplanned && (!from || t.end >= from) && (!until || t.start <= until)),
+      )
+    : ganttRows(items, expanded, collapsed)
+  if (grouped) plans.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))
+  const hasRows = plans.some((p) => members.some((m) => m.id === p.owner))
   const groups = grouped
-    ? w.members
-        .filter((m) => items.some((i) => i.owner === m.id))
-        .map((m) => ({ id: m.id, rows: items.filter((i) => i.owner === m.id) }))
-    : [{ id: 'all', rows: items }]
-  const grid = () =>
-    cells.map((c) => (
-      <span key={c.start} className={cx('time-cell', c.off && 'weekend', c.now && 'now')} />
-    ))
-  const calendarWidth = cells.length * width
+    ? members
+        .map((m) => ({ id: m.id, rows: plans.filter((t) => t.owner === m.id), leave: m.leave }))
+        .filter((g) => hasRows && (g.rows.length || !!filters?.people.includes(g.id)))
+    : [{ id: 'all', rows: plans, leave: undefined }]
+  const cols = grouped
+    ? ([
+        ['', 48],
+        ['名称', 344],
+        ['计划工时', 91],
+        ['实际工时', 91],
+        ['状态', 82],
+      ] as const)
+    : (
+        [
+          ['编号', 86],
+          ['名称', 310],
+          ['负责人', 148],
+          ['状态', 88],
+          ['计划排期', 210],
+          ['实际运行', 210],
+        ] as const
+      )
+        .filter(([name], n) => n < 2 || !headers || headers.includes(name))
+        .sort(([a], [b]) => {
+          if (!headers) return 0
+          const list = ['编号', '名称', ...headers]
+          return list.indexOf(a) - list.indexOf(b)
+        })
+  const style = {
+    '--cols': cols.map(([, width]) => width + 'px').join(' '),
+    '--task-md': cols
+      .filter(([name]) => !['计划排期', '实际运行'].includes(name))
+      .map(([name]) =>
+        name === '名称'
+          ? 'minmax(0, 1fr)'
+          : name === '负责人'
+            ? 'min(112px, 11cqw)'
+            : name === '编号'
+              ? '80px'
+              : '78px',
+      )
+      .join(' '),
+    '--fixed': cols.reduce((s, c) => s + c[1], 0) + 'px',
+  } as CSSProperties
+  const caption = monthCaption(scale, cells[Math.floor(windowRange.left)]?.start || cells[0].start)
+  const periodsWidth = width * cells.length
+  const collapsedGroups = groups
+    .filter((g, k) => {
+      const compact = collapseAll ?? (k >= 2 && !pendingOnly && !filters?.status)
+      return personOverride[g.id] ?? compact
+    })
+    .map((g) => g.id)
+  const allFolded = groups.length > 0 && groups.length === collapsedGroups.length
+  const rangeLimit = !!until && cells.at(-1)!.end < until
   return (
-    <div className={cx('timeline', grouped ? 'by-person' : 'by-task', extra && 'wide-info')}>
-      <div className="timeline-controls">
-        <span>
-          {anchor.format('YYYY年M月')}
-          {span > count && <small className="muted"> · 显示前 {count} 格，请切换粒度</small>}
-        </span>
-        <div className="row g4 push time-action">
-          <Check checked={actual} onChange={setActual}>
-            显示实际运行时间
-          </Check>
-          <Tabs kind="plain" items={scales} value={scale} set={(s) => change(s, 0)} label="时间粒度" />
-          <span className="vline" />
-          <IconButton small label="上一时段" icon={I.CaretLeft} onClick={() => moveWindow(-1)} />
-          <Button small variant="text" onClick={() => moveWindow(0)}>
-            今天
-          </Button>
-          <IconButton small label="下一时段" icon={I.CaretRight} onClick={() => moveWindow(1)} />
-          <Popover
-            align="end"
-            width={290}
-            content={
-              <div className="col text-sm">
-                <b>排期操作</b>
-                <p>
-                  点击色条查看详情。左右拖动色条，或聚焦后按方向键微调。周、月按天，季按周，年按月调整。
-                </p>
-                <p>同一人当天的计划工时超过 8 小时，汇总行会标红。实际运行时间用深色细条标识。</p>
-              </div>
-            }
+    <div className={cx('timeline', grouped ? 'by-person' : 'by-task')} style={style}>
+      <div className="timeline-actions" role="group" aria-label="排期视图控制">
+        {grouped && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pendingOnly}
+            className="toggle-switch"
+            onClick={() => {
+              togglePending(!pendingOnly)
+              foldPerson({})
+              setCollapsed(undefined)
+            }}
           >
-            <IconButton label="排期说明" icon={I.Info} small />
-          </Popover>
-          <IconButton
-            className="time-extra"
-            label="切换工时与日期列"
-            icon={I.Gear}
-            small
-            onClick={() => setExtra(!extra)}
-          />
-        </div>
+            <i />
+            未排期工单
+          </button>
+        )}
+        <Tabs
+          kind="plain"
+          items={scales}
+          value={scale}
+          set={(s) => {
+            setScale(s)
+            bump((v) => v + 1)
+          }}
+          label="时间粒度"
+        />
+        <span className="vline" />
+        <IconButton small label="上一时段" icon={I.CaretLeft} onClick={() => move(-1)} />
+        <Button small variant="text" onClick={() => move(0)}>
+          今天
+        </Button>
+        <IconButton small label="下一时段" icon={I.CaretRight} onClick={() => move(1)} />
+        <ScheduleLegend grouped={grouped} />
+        {grouped && <ScheduleOptions value={controls} set={configure} />}
       </div>
       <div ref={scroll} className="timeline-scroll" tabIndex={0} aria-label="排期时间表">
-        <div
-          className="timeline-inner"
-          style={{ width: 'calc(var(--fixed) + ' + calendarWidth + 'px)' }}
-        >
+        <div className="timeline-inner" style={{ width: 'calc(var(--fixed) + ' + periodsWidth + 'px)' }}>
           <div className="time-row time-header">
             <div className="time-fixed">
-              {grouped ? (
-                <button
-                  type="button"
-                  title="全部展开或收起"
-                  onClick={() => setFolded(folded.length ? [] : groups.map((g) => g.id))}
-                >
-                  {folded.length ? <I.PlusSquare /> : <I.MinusSquare />}
-                </button>
-              ) : (
-                <span>编号</span>
+              {cols.map(([title]) =>
+                title ? (
+                  <span key={title} className={'time-col-' + title}>
+                    {title}
+                    {grouped && title === '状态' && <I.Info size={12} aria-label="工单状态" />}
+                  </span>
+                ) : (
+                  <button
+                    key="fold"
+                    type="button"
+                    aria-label={allFolded ? '全部展开' : '全部收起'}
+                    disabled={!groups.length}
+                    onClick={() => {
+                      foldPerson({})
+                      setCollapsed(!allFolded)
+                    }}
+                  >
+                    {allFolded ? <I.PlusSquare /> : <I.MinusSquare />}
+                  </button>
+                ),
               )}
-              <span>名称</span>
-              {grouped ? (
-                <>
-                  <span>计划工时</span>
-                  <span>实际工时</span>
-                </>
-              ) : (
-                <>
-                  <span>负责人</span>
-                  <span>计划排期</span>
-                </>
-              )}
-              <span>状态</span>
-              {extra && <span>实际运行</span>}
             </div>
             <div className="time-track">
-              {cells.map((c) => (
-                <span className={cx('time-cell', c.now && 'now')} key={c.start} title={dateStr(c.start)}>
+              <div className="timeline-month">
+                {caption}
+                {rangeLimit && <small> · 仅显示至 {cells.at(-1)!.end}，可切换粒度</small>}
+              </div>
+              {cells.map((c, j) => (
+                <span
+                  key={c.start}
+                  className={cx('time-cell', c.now && 'now')}
+                  data-tip={dateStr(c.start)}
+                >
+                  {scale === '年' && j > 0 && c.start.endsWith('01-01') && (
+                    <small className="new-year">{c.start.slice(0, 4)}年</small>
+                  )}
                   {c.text}
                 </span>
               ))}
@@ -316,194 +422,246 @@ export function Timeline({
             <div className="time-track">
               {cells.map((c) => (
                 <span key={c.start} className={cx('time-cell', c.now && 'now')}>
-                  {c.now && <b>今日</b>}
+                  {c.now && <b>{marker}</b>}
                 </span>
               ))}
             </div>
           </div>
-          {groups.map(({ id, rows }) => (
-            <div key={id}>
+          {groups.map(({ id, rows, leave }) => (
+            <div className="time-section" key={id}>
               {grouped && (
                 <div className="time-row group-row">
                   <div className="time-fixed">
-                    <Fold
-                      open={!folded.includes(id)}
-                      toggle={() =>
-                        setFolded((v) => (v.includes(id) ? v.filter((k) => k !== id) : [...v, id]))
+                    <button
+                      type="button"
+                      className="group-toggle"
+                      aria-expanded={!collapsedGroups.includes(id)}
+                      onClick={() =>
+                        foldPerson({ ...personOverride, [id]: !collapsedGroups.includes(id) })
                       }
                     >
-                      {who(w, id)}
-                    </Fold>
-                    <small className="muted">{rows.length} 个任务</small>
+                      {collapsedGroups.includes(id) ? (
+                        <I.CaretCircleRight size={16} />
+                      ) : (
+                        <I.CaretCircleDown size={16} />
+                      )}
+                      <span className="ell">
+                        {who(data, id)}
+                        {mine && '（' + data.members.find((m) => m.id === id)?.dept + '）'}
+                      </span>
+                      <span className={cx('push', rows.length ? 'muted' : 'no-work')}>
+                        {rows.length ? rows.length + '个工单' : '暂无工单'}
+                      </span>
+                    </button>
+                  </div>
+                  <LoadLine rows={rows} cells={cells} hours={controls.occupancy === '工时'} />
+                </div>
+              )}
+              {(!grouped || !collapsedGroups.includes(id)) &&
+                (grouped && !full.includes(id) ? rows.slice(0, 10) : rows).map((p, j) => {
+                  const { issue, work } = p
+                  const hasChildren = !grouped && !work && items.some((i) => i.parent === issue.id)
+                  return (
+                    <div
+                      key={p.key}
+                      className={cx(
+                        'time-row line-item',
+                        selected === p.key && 'line-selected',
+                        !grouped && work && 'time-nested',
+                      )}
+                    >
+                      <div className="time-fixed">
+                        {cols.map(([name]) => {
+                          const k = name === '计划工时' ? 'planned' : 'actual'
+                          return (
+                            <div key={name} className={'time-col-' + name}>
+                              {name === '' ? (
+                                j + 1
+                              ) : name === '编号' ? (
+                                work?.id || issue.id
+                              ) : name === '名称' ? (
+                                <div className="schedule-name" style={{ paddingLeft: p.level * 18 }}>
+                                  {hasChildren && (
+                                    <button
+                                      type="button"
+                                      className="tree-toggle"
+                                      onClick={() => fold(swap(folded, issue.id))}
+                                      aria-label={'展开或折叠子任务 ' + issue.id}
+                                    >
+                                      {collapsed.includes(issue.id) ? (
+                                        <I.CaretRight weight="fill" />
+                                      ) : (
+                                        <I.CaretDown weight="fill" />
+                                      )}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="table-link ell"
+                                    data-tip={grouped || !work ? p.title : work.name}
+                                    onClick={() => openItem(issue, work)}
+                                  >
+                                    {grouped || !work ? p.title : work.name}
+                                  </button>
+                                  {!grouped && !work && !!issue.tickets.length && (
+                                    <button
+                                      type="button"
+                                      className="tree-toggle push"
+                                      aria-label={'展开或折叠工单 ' + issue.id}
+                                      onClick={() => steps(swap(openSteps, issue.id))}
+                                    >
+                                      {expanded.includes(issue.id) ? (
+                                        <I.MinusSquare />
+                                      ) : (
+                                        <I.PlusSquare />
+                                      )}
+                                    </button>
+                                  )}
+                                  {work && !work.began && !work.finished && !p.unplanned && (
+                                    <IconButton
+                                      small
+                                      icon={I.CalendarMinus}
+                                      className="clear-slot"
+                                      label={'取消排期 ' + work.id}
+                                      onClick={() => remove(p)}
+                                    />
+                                  )}
+                                  {grouped && controls.ownership && work && (
+                                    <small className="ell push" data-tip={work.name}>
+                                      {work.name}
+                                    </small>
+                                  )}
+                                </div>
+                              ) : name === '状态' ? (
+                                <Status value={p.status} />
+                              ) : name === '负责人' ? (
+                                <Person id={p.owner} size={24} />
+                              ) : name === '计划排期' ? (
+                                p.unplanned ? (
+                                  '未排期'
+                                ) : (
+                                  range(p.start, p.end)
+                                )
+                              ) : name === '实际运行' ? (
+                                range(p.began, p.finished)
+                              ) : (
+                                <HoursCell
+                                  value={p[k]}
+                                  label={name + ' ' + (work?.id || issue.id)}
+                                  onSave={(v) => savePlan(p, { [k]: v }, '工时已保存')}
+                                />
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <div className="time-track">
+                        <CalendarLine cells={cells} plan={p} leave={leave} />
+                        <PlanBar
+                          plan={p}
+                          cells={cells}
+                          scale={scale}
+                          actual={showActual}
+                          ownership={controls.ownership}
+                          showHours={controls.timing === '工时'}
+                          selected={selected === p.key}
+                          focus={() => focus(p.key)}
+                          view={windowRange}
+                          jump={locate}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              {grouped && !collapsedGroups.includes(id) && rows.length > 10 && (
+                <div className="time-row schedule-more">
+                  <div className="time-fixed">
+                    <button
+                      type="button"
+                      className="group-toggle"
+                      aria-expanded={full.includes(id)}
+                      aria-label={
+                        (full.includes(id) ? '收起' : '展开更多') + ' ' + who(data, id) + '的工单'
+                      }
+                      onClick={() => more(swap(full, id))}
+                    >
+                      {full.includes(id) ? '收起' : '展开更多'}
+                    </button>
                   </div>
                   <div className="time-track">
-                    {cells.map((c) => {
-                      const hours = peakDailyHours(rows, c.start, c.end)
-                      return (
-                        <span
-                          key={c.start}
-                          className={cx('time-cell', c.now && 'now')}
-                          title={c.text + ' · 单日最高计划 ' + hours.toFixed(1) + ' 小时'}
-                        >
-                          <i className={cx('load-line', hours > 8 && 'over')} />
-                        </span>
-                      )
-                    })}
+                    {cells.map((c) => (
+                      <span key={c.start} className={cx('time-cell', c.now && 'now')} />
+                    ))}
                   </div>
                 </div>
               )}
-              {!folded.includes(id) &&
-                rows.map((i, n) => (
-                  <div key={i.id} className="time-row">
-                    <div className="time-fixed">
-                      <span>{grouped ? n + 1 : i.id}</span>
-                      <div className="row g4">
-                        <ItemLink issue={i} />
-                        {grouped && <small className="ell muted push">{current(i)?.name}</small>}
-                      </div>
-                      {grouped ? (
-                        (['planned', 'actual'] as const).map((k) => (
-                          <span key={k}>
-                            <HoursCell
-                              value={i[k]}
-                              onSave={async (x) =>
-                                !!(await app().send(
-                                  { type: 'patch', ids: [i.id], patch: { [k]: x } },
-                                  '工时已保存',
-                                ))
-                              }
-                            />
-                          </span>
-                        ))
-                      ) : (
-                        <>
-                          <span>{who(w, i.owner)}</span>
-                          <span>{range(i.start, i.end)}</span>
-                        </>
-                      )}
-                      <span>
-                        <Status value={i.status} />
-                      </span>
-                      {extra && <span>{range(i.began, i.finished)}</span>}
-                    </div>
-                    <div className="time-track">
-                      {grid()}
-                      <TimelineBar i={i} cells={cells} actual={actual} />
-                    </div>
-                  </div>
-                ))}
             </div>
           ))}
         </div>
-        {!items.length && <Empty title="当前筛选下没有排期" />}
+        {removing && (
+          <Confirm
+            title="取消工单排期"
+            label="取消排期"
+            onClose={() => remove(undefined)}
+            onConfirm={async () => {
+              if (
+                removing.work &&
+                (await app().send(
+                  {
+                    type: 'ticket',
+                    id: removing.issue.id,
+                    ticket: removing.work.id,
+                    patch: { unscheduled: true },
+                  },
+                  '已移至未排期工单',
+                ))
+              )
+                remove(undefined)
+            }}
+          >
+            取消「{removing.title} · {removing.work?.name}
+            」的计划排期？工单和工时会保留，可在“未排期工单”中重新安排。
+          </Confirm>
+        )}
+        {!groups.some((g) => g.rows.length) && (
+          <Empty data-tip={grouped ? (pendingOnly ? '暂无未排期工单' : '暂无人员排期') : '暂无任务'} />
+        )}
       </div>
     </div>
   )
 }
 export function Schedule({ mine }: { mine?: Issue[] }) {
   const data = useData()
-  const [people, setPeople] = useState<string[]>([])
-  const [status, setStatus] = useState('')
-  const [[from, to], setRange] = useState([addDays(-5), addDays(20)])
-  const filtered = (mine || data.items.filter((i) => i.kind === '任务')).filter(
-    (i) =>
-      (!people.length || people.includes(i.owner)) &&
-      (!status || i.status === status) &&
-      (!from || i.end >= from) &&
-      (!to || i.start <= to),
-  )
+  const items = mine || data.items.filter((i) => i.kind === '任务')
+  const [filters, set] = useState<ScheduleFilter>(() => ({
+    status: '',
+    people: mine
+      ? [me]
+      : data.members
+          .filter((m) => !m.removed && items.some((i) => i.tickets.some((t) => t.owner === m.id)))
+          .map((m) => m.id),
+    ...initialDates(),
+  }))
+  const [actual, show] = useState(!!mine)
   return (
-    <section className={cx('panel content-panel schedule-page', !!mine && 'personal-calendar')}>
+    <section className={cx('panel content-panel schedule-page', mine && 'personal-calendar')}>
       <div className="schedule-tools">
-        {mine ? (
-          <div className="row">
-            <RecoverSide />
-            <h1>我的排期</h1>
-          </div>
-        ) : (
-          <div className="row">
-            <span>人员</span>
-            <Popover
-              width={275}
-              content={
-                <div className="col g12">
-                  <div className="between">
-                    <b>选择人员</b>
-                    <Button small variant="link" onClick={() => setPeople([])}>
-                      选择全部
-                    </Button>
-                  </div>
-                  {data.members
-                    .filter((m) => !m.removed)
-                    .map((m) => (
-                      <Check
-                        key={m.id}
-                        checked={people.includes(m.id)}
-                        onChange={(on) =>
-                          setPeople(on ? [...people, m.id] : people.filter((id) => id !== m.id))
-                        }
-                      >
-                        {m.name}
-                        <small className="muted">{m.group}</small>
-                      </Check>
-                    ))}
-                </div>
-              }
-            >
-              <button type="button" className="people-select">
-                <span className="ell">
-                  {people.length
-                    ? people
-                        .slice(0, 2)
-                        .map((id) => who(data, id))
-                        .join('、')
-                    : '全部人员'}
-                </span>
-                {people.length > 2 && <span className="chip">+{people.length - 2}</span>}
-                <I.UserPlus className="push" size={16} />
-              </button>
-            </Popover>
-          </div>
-        )}
-        <div className="row">
-          <span>状态</span>
-          <Select
-            label="按状态筛选排期"
-            value={status}
-            onChange={setStatus}
-            options={[{ value: '', label: '全部状态' }, '待启动', '进行中', '已完成']}
-          />
+        {mine && <RecoverSide />}
+        <FilterButton filters={filters} mine={!!mine} set={set} />
+        <div className="schedule-wide">
+          <ScheduleFields filters={filters} mine={!!mine} set={set} />
         </div>
-        <div className="row time-range">
-          <span>时间</span>
-          <DateRange start={from} end={to} set={(a, b) => setRange([a, b])} />
-        </div>
-        <Button
-          small
-          variant="text"
-          icon={I.ArrowCounterClockwise}
-          onClick={() => {
-            setRange([addDays(-5), addDays(20)])
-            setPeople([])
-            setStatus('')
-          }}
-        >
-          重置
-        </Button>
+        <Check checked={actual} onChange={show}>
+          显示实际运行时间
+        </Check>
       </div>
-      {from && to && from > to ? (
-        <div className="form-alert" role="alert">
-          结束日期不能早于开始日期
-        </div>
-      ) : (
-        <Timeline
-          items={filtered}
-          from={from}
-          until={to}
-          onPeriod={(a, b) => setRange([a, b])}
-          grouped={!mine}
-        />
-      )}
+      <Timeline
+        items={items}
+        filters={filters}
+        onPeriod={(from, to) => set({ ...filters, from, to })}
+        mine={!!mine}
+        showActual={actual}
+      />
     </section>
   )
 }

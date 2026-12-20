@@ -1,0 +1,374 @@
+.dialog.pipeline-launch {
+  background: #f0f2f5;
+  --chart: 232px;
+  --gap: 24px;
+}
+.overlay:has(+ .pipeline-launch) {
+  animation: none;
+  opacity: 0;
+}
+.pipe-form-nav {
+  height: 44px;
+  flex: none;
+  background: white;
+  padding: 0 14px 0 10px;
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+.launch-symbol {
+  border-radius: 4px;
+  flex: none;
+  color: white;
+  background: #0aad15;
+  width: 20px;
+  height: 20px;
+}
+.pipe-form-nav h3,
+.pipe-form-title h2 {
+  font-weight: 600;
+  font-size: 18px;
+}
+.pipe-form-nav .btn {
+  flex: none;
+}
+.launch-scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.launch-chart {
+  display: flex;
+  height: calc(var(--chart) + 40px);
+  padding: 22px 24px 18px 16px;
+}
+.pipe-form-panel {
+  min-height: calc(100% - var(--chart) - 40px);
+  background: white;
+  box-shadow: 0 -5px 16px #3c4b6709;
+  border-radius: 16px 16px 0 0;
+}
+.pipe-form-title {
+  height: 56px;
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding-inline: var(--gap);
+  border-radius: 16px 16px 0 0;
+}
+.pipe-form-title .btn {
+  min-width: 90px;
+}
+.pipe-form-title .btn-plain {
+  color: var(--blue);
+}
+.pipeline-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 46px;
+  align-items: start;
+  padding: 22px var(--gap) var(--gap);
+  position: relative;
+}
+.pipeline-inputs:after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  height: calc(100% - 46px);
+  width: 1px;
+  background: var(--line);
+}
+.inner-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.inner-card > .section-label {
+  min-height: 40px;
+  padding: 0 19px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+.pipeline-inputs .inner-card {
+  border-radius: 12px;
+}
+.pipeline-inputs .inner-card > .section-label {
+  height: 42px;
+}
+.pipeline-inputs .inner-card > .col,
+.role-setup {
+  padding: 24px 20px;
+}
+.pipeline-inputs > .inner-card > .col {
+  gap: 24px;
+}
+.pipeline-inputs .field-label {
+  min-height: 22px;
+}
+.pipeline-inputs :is(.input, .pick-trigger, .date-range) {
+  min-height: 36px;
+}
+.pipeline-inputs .field {
+  gap: 6px;
+  scroll-margin-top: 78px;
+}
+.pipeline-inputs .rich-editor {
+  min-height: 138px;
+  height: 138px;
+  border-radius: 16px;
+}
+.pipeline-inputs .rich-editor .editor-writing textarea {
+  height: 100%;
+  min-height: 100%;
+  padding: 12px 16px;
+}
+.pipeline-inputs .rich-editor .editor-count {
+  display: none;
+}
+.pipeline-inputs .rich-editor > .row {
+  padding: 0 8px 2px;
+  gap: 0;
+}
+.pipeline-inputs .rich-editor .btn {
+  color: #4a4b50;
+}
+.pipeline-inputs .rich-editor > .row .vline {
+  display: none;
+}
+.pipeline-inputs .rich-editor > .row .btn:last-child {
+  margin-left: auto;
+  opacity: 0;
+}
+.pipeline-inputs .rich-editor:is(:hover, :focus-within, .preview) > .row .btn:last-child {
+  opacity: 1;
+}
+.launch-dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+}
+.launch-dates .center {
+  padding-top: 28px;
+}
+.launch-dates .date-range {
+  justify-content: flex-start;
+  padding: 0 12px;
+}
+.launch-dates .date-range input {
+  text-align: left;
+}
+.launch-dates button svg {
+  display: none;
+}
+.launch-dates button:after {
+  content: '';
+  display: block;
+  border: 5px solid transparent;
+  border-top-color: #969eb4;
+  margin-top: 4px;
+}
+.launch-side {
+  min-width: 0;
+}
+.role-setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 40px;
+}
+.role-setup > .row {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  height: 36px;
+  gap: 0;
+  min-width: 0;
+}
+.role-setup > .row > .row {
+  padding: 0 8px;
+  flex: none;
+  gap: 6px;
+  justify-content: flex-start;
+  width: min(140px, 42%);
+  min-width: 0;
+}
+.role-setup .select-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.role-setup .pick-trigger {
+  border: none;
+  border-left: 1px solid var(--line);
+  min-height: 34px;
+  border-radius: 0;
+  height: 34px;
+}
+.role-setup > .row:focus-within {
+  border-color: var(--blue);
+}
+.pipeline-inputs .inner-card > p {
+  padding: 0 20px 20px;
+}
+.pipe-preview-dialog .dialog-body > * {
+  flex-shrink: 0;
+}
+.pipe-preview-dialog .bp-graph {
+  border: 1px solid var(--line);
+  margin: 0;
+}
+.pipe-source {
+  background: #fafbfe;
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.pipe-source dl > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 30%) 1fr;
+  align-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pipe-source dt small {
+  display: block;
+  margin-top: 3px;
+}
+.pipe-source dd {
+  min-width: 0;
+  line-height: 1.6;
+}
+@media (max-width: 1300px) {
+  .pipeline-inputs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+    padding-top: 12px;
+  }
+  .pipeline-inputs:after {
+    display: none;
+  }
+  .launch-chart {
+    padding: 22px 16px 18px;
+  }
+  .launch-chart .bp-head {
+    flex-direction: column-reverse;
+    background: #f0f2f5;
+  }
+  .launch-chart .bp-marker {
+    background: var(--stroke);
+    color: white;
+    min-height: 23px;
+    border-radius: 4px 4px 0 0;
+    padding: 0 10px;
+  }
+  .launch-chart .bp-marker svg:first-child {
+    display: block;
+  }
+  .launch-chart .bp-marker svg:last-child {
+    display: none;
+  }
+  .launch-chart .bp-head .bp-stage {
+    background: #dde1eb;
+  }
+}
+@media (max-height: 820px) {
+  .dialog.pipeline-launch {
+    --chart: 188px;
+  }
+  .launch-chart {
+    padding-block: 10px;
+    height: calc(var(--chart) + 20px);
+  }
+  .pipeline-inputs {
+    padding-top: 12px;
+  }
+}
+@media (max-width: 910px) {
+  .dialog.pipeline-launch {
+    --gap: 16px;
+  }
+  .role-setup {
+    gap: 16px;
+  }
+}
+@media (max-width: 710px) {
+  .dialog.pipeline-launch {
+    --gap: 10px;
+    --chart: 200px;
+    inset: 0;
+  }
+  .pipe-form-nav h3,
+  .launch-symbol {
+    display: none;
+  }
+  .pipe-form-nav {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .launch-chart {
+    padding-inline: 10px;
+  }
+  .pipe-form-title {
+    gap: 6px;
+    height: 50px;
+  }
+  .pipe-form-title .btn {
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 13px;
+    height: 32px;
+  }
+  .pipe-form-title h2 {
+    font-size: 14px;
+  }
+  .pipeline-inputs {
+    gap: 14px;
+  }
+  .pipeline-inputs .inner-card > .col,
+  .role-setup {
+    padding: 16px 12px;
+  }
+  .pipeline-inputs > .inner-card > .col {
+    gap: 18px;
+  }
+  .role-setup {
+    grid-template-columns: 1fr;
+  }
+  .launch-dates {
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  }
+  .launch-dates .date-range {
+    padding: 0 6px;
+  }
+  .launch-dates .date-range input {
+    padding: 0;
+  }
+}
+@media (min-height: 870px) {
+  .pipeline-launch .launch-scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .launch-chart {
+    flex: none;
+  }
+  .pipe-form-panel {
+    min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .pipe-form-title {
+    flex: none;
+  }
+  .pipeline-inputs {
+    min-height: 0;
+    overflow: auto;
+  }
+}
+.pipeline-inputs {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+.pipeline-inputs > .inner-card,
+.pipeline-inputs > .launch-side {
+  min-height: max-content;
+}

@@ -1,0 +1,470 @@
+.dialog.drawer.pipe-editor {
+  top: 56px;
+  height: calc(100dvh - 56px);
+  --pipe-border: #dcdee6;
+}
+.drawer-overlay:has(+ .pipe-editor) {
+  top: 56px;
+  left: 56px;
+  background: #0008;
+}
+.pipe-editor .dialog-head,
+.pipe-editor .dialog-foot {
+  padding-inline: 16px;
+  min-height: 64px;
+  gap: 8px;
+}
+.pipe-editor .dialog-head h2 {
+  font-size: 18px;
+}
+.pipe-editor .dialog-head .icon-button {
+  border: 1px solid var(--pipe-border);
+  height: 28px;
+  width: 28px;
+  border-radius: 4px;
+}
+.pipe-editor .dialog-foot .btn-text {
+  padding-inline: 0;
+  min-width: 0;
+}
+.pipe-editor > .dialog-body {
+  padding: 16px;
+  flex: 1;
+  gap: 32px;
+}
+.pipe-editor > .dialog-body > *,
+.pipe-editor .field,
+.pipe-section > * {
+  flex-shrink: 0;
+}
+.pipe-editor.edit-stage > .dialog-body,
+.pipe-editor.edit-role > .dialog-body {
+  gap: 24px;
+}
+.pipe-editor.edit-stage .field.invalid {
+  margin-bottom: -15px;
+}
+.pipe-editor :is(.input, .pick-trigger),
+.pipe-reference .pick-trigger,
+.pipe-config :is(.input, .pick-trigger) {
+  border-color: var(--pipe-border, #dcdee6);
+  height: 36px;
+}
+.pipe-editor .input:focus,
+.pipe-editor button.pick-trigger[aria-expanded='true'] {
+  border-color: var(--blue);
+}
+.pipe-editor .field {
+  gap: 6px;
+}
+.pipe-editor .field.invalid .input[aria-invalid] {
+  border-color: var(--danger);
+  box-shadow: none;
+}
+.pipe-editor.edit-stage .pipe-section > .field + .field {
+  margin-top: 10px;
+}
+.pipe-editor .rich-editor .editor-writing textarea {
+  padding: 12px 15px 0;
+}
+.pipe-reference .check input:disabled:checked {
+  background: #8fb7ff;
+  border-color: #8fb7ff;
+}
+.pipe-editor .field-label {
+  height: 22px;
+}
+.pipe-editor .bp-days {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.pipe-editor .bp-days .field-error {
+  grid-column: 1/-1;
+  text-align: right;
+}
+.bp-days .input {
+  text-align: center;
+  width: 126px;
+}
+.bp-stage-days .input {
+  width: 144px;
+}
+.pipe-editor .rich-editor {
+  min-height: 119px;
+  height: 119px;
+  border: none;
+  border-radius: 0;
+  position: relative;
+  background: none;
+}
+.pipe-editor .rich-editor .editor-writing {
+  flex: none;
+  border: 1px solid var(--pipe-border);
+  border-radius: 8px 8px 0 0;
+  overflow: auto;
+  height: 81px;
+}
+.pipe-editor .rich-editor .editor-writing:focus-within {
+  border-color: var(--blue);
+}
+.pipe-editor .rich-editor textarea,
+.pipe-editor .rich-editor textarea:focus,
+.pipe-editor .rich-editor .rich-copy {
+  min-height: 78px;
+  padding: 12px 15px;
+  resize: none;
+}
+.pipe-editor .rich-editor > .row {
+  height: 38px;
+  padding: 2px;
+  gap: 0;
+}
+.pipe-editor .rich-editor .icon-button {
+  color: #48494a;
+  width: 28px;
+}
+.pipe-editor .rich-editor .editor-count,
+.pipe-editor .rich-editor .vline {
+  display: none;
+}
+.pipe-editor .rich-editor .btn:last-child {
+  margin-left: auto;
+  opacity: 0;
+}
+.pipe-editor .rich-editor:is(:focus-within, :hover, .preview) .btn:last-child {
+  opacity: 1;
+}
+.pipe-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.pipe-section > .section-label {
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 0 12px 0 0;
+  background: #f6faff;
+  overflow: hidden;
+  gap: 12px;
+}
+.pipe-section > .section-label::before {
+  border-width: 4px;
+  height: 32px;
+}
+.pipe-section > .section-label[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.pipe-inset {
+  padding-inline: 12px;
+}
+.pipe-inset > small {
+  color: var(--secondary);
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  margin-top: 4px;
+}
+.pipe-inset :is(.between, div:first-child) {
+  min-height: 22px;
+}
+.pipe-inset .between .btn-link {
+  min-height: 22px;
+  height: 22px;
+  padding: 0;
+}
+.btn-link.bp-dashed {
+  height: 36px;
+  border: 1px dashed var(--pipe-border);
+  margin-top: 16px;
+  width: 100%;
+  border-radius: 8px;
+}
+.btn-link.bp-dashed:hover {
+  border-color: var(--blue);
+  background: #f5faff;
+}
+.bp-members {
+  min-height: 192px;
+  height: min(300px, calc(100dvh - 340px));
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 44px;
+  border: 1px solid var(--pipe-border);
+  border-radius: 8px;
+  padding: 4px 15px;
+  gap: 0 24px;
+}
+.bp-members .person {
+  min-width: 0;
+  gap: 5px;
+}
+.bp-members > .muted {
+  grid-column: 1/-1;
+  align-self: center;
+  text-align: center;
+}
+.bp-graph {
+  height: 232px;
+  background-color: #f7f7fa;
+  background-image: radial-gradient(#e2e5ee 1px, transparent 1px);
+  background-size: 12px 12px;
+  border-radius: 8px;
+  margin-top: 16px;
+  overflow: auto;
+  border: 1px solid var(--pipe-border);
+}
+.bp-graph .flow-center {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.bp-graph .node-graph button {
+  font-size: 12px;
+}
+.pipe-refs {
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid var(--pipe-border);
+  overflow: hidden;
+}
+.pipe-refs > div {
+  display: grid;
+  grid-template-columns: 24px repeat(4, minmax(0, 1fr)) 26px;
+  align-items: center;
+  height: 38px;
+  gap: 6px;
+}
+.pipe-refs > div:first-child,
+.pipe-ref-options > .row:first-child {
+  background: #f7f7fa;
+}
+.pipe-refs > div + div,
+.pipe-ref-options > .row + .row {
+  border-top: 1px solid var(--pipe-border, #dcdee6);
+}
+.pipe-refs > div > .btn {
+  padding: 1px;
+  width: 22px;
+  opacity: 0;
+}
+.pipe-refs > div:is(:hover, :focus-within) > .btn {
+  opacity: 1;
+}
+.pipe-refs > div:hover {
+  background: #f7faff;
+}
+.pipe-refs [data-over],
+.pipe-defs [data-over] {
+  outline: 1px dashed var(--blue);
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.pipe-defs {
+  margin-top: 16px;
+}
+.pipe-defs > div > small {
+  display: block;
+  margin-top: 4px;
+}
+.pipe-def {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) minmax(110px, 128px) 78px 28px 28px;
+  align-items: center;
+  gap: 8px;
+}
+.pipe-def .check {
+  padding-left: 8px;
+  min-height: 22px;
+  border-right: 1px solid var(--pipe-border);
+}
+.pipe-def .btn:hover:last-child {
+  color: var(--danger);
+}
+.pipe-def:first-child.secondary {
+  margin-bottom: 8px;
+}
+.bp-clear {
+  position: relative;
+}
+.bp-clear .input {
+  padding-right: 31px;
+  text-overflow: ellipsis;
+}
+.bp-clear button {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  bottom: 0;
+  width: 24px;
+  color: #9a9db1;
+}
+.bp-clear button:hover {
+  color: var(--blue);
+}
+.bp-insert {
+  position: relative;
+  width: calc(100% - 24px);
+  height: 24px;
+  margin-left: 20px;
+  color: var(--blue);
+  opacity: 0;
+}
+.bp-insert:before,
+.bp-insert:after {
+  content: '';
+  flex: 1;
+  background: var(--blue);
+  height: 1px;
+}
+.bp-insert svg {
+  background: white;
+}
+.bp-insert:is(:hover, :focus-visible),
+.pipe-defs > div:last-child .bp-insert {
+  opacity: 1;
+}
+.bp-insert:hover {
+  color: #375aca;
+}
+.pipe-confirm .dialog-body {
+  min-height: 64px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.pipe-reference {
+  height: 560px;
+}
+.pipe-reference .dialog-body {
+  flex: 1;
+}
+.pipe-ref-selectors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.pipe-reference .dialog-body > .col:first-child {
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pipe-ref-body {
+  flex: 1;
+  gap: 8px;
+}
+.pipe-ref-body .search-box {
+  width: 138px;
+  height: 36px;
+}
+.pipe-ref-body small {
+  font-size: 12px;
+}
+.pipe-ref-options {
+  border: 1px solid #dcdee6;
+  border-radius: 8px;
+  min-height: 210px;
+  flex: 1;
+  overflow: auto;
+}
+.pipe-ref-options > .row {
+  height: 36px;
+  padding-inline: 12px;
+  gap: 8px;
+}
+.pipe-ref-options > .row:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.pipe-ref-options > .row > span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pipe-ref-options > .center {
+  height: 100%;
+  min-height: 205px;
+  color: #979bb4;
+}
+.pipe-reference .check {
+  min-width: 0;
+}
+.pipe-reference .check:has(input:disabled) {
+  cursor: not-allowed;
+}
+.pipe-reference .check:has(input:disabled:not(:checked)) {
+  color: #bec2cd;
+}
+.pipe-config .field-definition {
+  gap: 24px;
+}
+.pipe-config .dialog-body {
+  padding-top: 4px;
+}
+@media (hover: none) {
+  .bp-insert,
+  .pipe-refs > div > .btn,
+  .pipe-editor .rich-editor .btn:last-child {
+    opacity: 1;
+  }
+}
+@media (max-width: 720px) {
+  .dialog.drawer.pipe-editor {
+    height: 100dvh;
+    top: 0;
+  }
+  .pipe-editor .dialog-head,
+  .pipe-editor .dialog-foot {
+    padding-inline: 12px;
+  }
+  .pipe-editor .dialog-foot > .btn:not(.btn-link) {
+    min-width: 68px;
+  }
+  .pipe-editor > .dialog-body {
+    gap: 24px;
+    padding: 14px;
+  }
+  .pipe-inset {
+    padding-inline: 0;
+  }
+  .pipe-refs > div {
+    font-size: 12px;
+    grid-template-columns: 19px minmax(0, 1fr) 40px minmax(0, 1fr) minmax(0, 1fr) 24px;
+  }
+  .pipe-def {
+    gap: 3px;
+    grid-template-columns: 15px minmax(0, 1fr) 89px 52px 26px 26px;
+    font-size: 12px;
+  }
+  .pipe-def .check {
+    padding-left: 3px;
+    gap: 3px;
+  }
+  .pipe-def .input,
+  .pipe-def .pick-trigger,
+  .pipe-ref-selectors .pick-trigger {
+    padding-left: 6px;
+    font-size: 12px;
+  }
+  .pipe-def .input {
+    padding-right: 21px;
+  }
+  .bp-clear button {
+    right: 0;
+  }
+  .bp-members {
+    padding: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pipe-reference .dialog-body,
+  .pipe-config .dialog-body {
+    padding-inline: 14px;
+  }
+  .pipe-ref-selectors {
+    gap: 5px;
+  }
+  .pipe-ref-options {
+    flex: none;
+    height: 218px;
+  }
+}

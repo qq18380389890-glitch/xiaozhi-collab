@@ -415,7 +415,7 @@ textarea::placeholder,
 }
 .overlay {
   inset: 0;
-  background: rgba(12, 20, 38, 0.41);
+  background: rgba(0, 0, 0, 0.5);
   animation: fade-in 0.14s ease-out;
 }
 .drawer-overlay {
@@ -524,7 +524,7 @@ textarea::placeholder,
 .search-box,
 .input,
 .date-range,
-.select-wrap select,
+.select-wrap .pick-trigger,
 textarea {
   display: flex;
   align-items: center;
@@ -564,14 +564,14 @@ textarea {
 .search-box:focus-within,
 .date-range:focus-within,
 .input:focus,
-.select-wrap select:focus,
+.select-wrap .pick-trigger:focus,
 textarea:focus {
   border-color: var(--blue);
   box-shadow: 0 0 0 2px #2878ff10;
 }
 .input:hover,
 textarea:hover,
-.select-wrap select:hover,
+.select-wrap .pick-trigger:hover,
 .date-range:hover,
 .search-box:hover {
   border-color: #91b7fc;
@@ -589,7 +589,7 @@ textarea {
   max-width: 100%;
   align-items: center;
 }
-.select-wrap select {
+.select-wrap .pick-trigger {
   display: block;
   appearance: none;
   padding: 0 28px 0 12px;
@@ -602,7 +602,7 @@ textarea {
   pointer-events: none;
   color: var(--muted);
 }
-.select-wrap select option {
+.select-wrap .pick-trigger option {
   color: var(--ink);
 }
 .date-range {
@@ -642,7 +642,7 @@ textarea {
 }
 .field.invalid .input,
 .field.invalid textarea,
-.field.invalid .select-wrap select,
+.field.invalid .select-wrap .pick-trigger,
 .field.invalid .date-range {
   border-color: var(--danger);
 }

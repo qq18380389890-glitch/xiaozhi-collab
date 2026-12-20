@@ -165,7 +165,7 @@
 .filter-line input {
   width: 100%;
 }
-.filter-builder > div:first-child .select-wrap select {
+.filter-builder > div:first-child .select-wrap .pick-trigger {
   height: 30px;
   font-size: 13px;
 }
@@ -398,5 +398,170 @@
   }
   .batch-rows .row > small {
     display: none;
+  }
+}
+.id-slot {
+  position: relative;
+  line-height: 22px;
+}
+.id-slot .check {
+  position: absolute;
+  inset: 0;
+  justify-content: flex-start;
+  opacity: 0;
+}
+.id-slot.with-check .check,
+.grid tr:hover .id-slot .check,
+.id-slot:focus-within .check {
+  opacity: 1;
+}
+.id-slot.with-check > span,
+.grid tr:hover .id-slot > span,
+.id-slot:focus-within > span {
+  visibility: hidden;
+}
+.grid .cell-id:has(.id-slot) {
+  font-size: 14px;
+}
+@media (hover: none) {
+  .grid .cell-id:has(.id-slot) {
+    padding-inline: 5px;
+  }
+  .id-slot {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .id-slot .check {
+    position: static;
+    opacity: 1;
+  }
+  .grid tr .id-slot > span {
+    visibility: visible;
+  }
+}
+.dialog-wide {
+  width: min(1720px, calc(100vw - clamp(40px, 100vw - 860px, 200px)));
+  height: min(880px, calc(100dvh - clamp(40px, 100dvh - 504px, 200px)));
+}
+.dialog-wide .dialog-head {
+  padding: 22px 24px 12px;
+  min-height: 65px;
+  border: none;
+}
+.dialog-wide .dialog-head h2 {
+  font-size: 24px;
+}
+.dialog-wide .dialog-head .icon-button svg {
+  width: 24px;
+  height: 24px;
+}
+.reminders-body {
+  padding: 13px 24px 39px;
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.reminders-body h3 {
+  font-size: 17px;
+  line-height: 27px;
+  margin: 0 0 10px;
+}
+.reminder-settings {
+  gap: 78px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.reminder-options {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.reminder-options b {
+  margin-right: -9px;
+  font-size: 14px;
+}
+.reminder-options .check {
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.reminder-table {
+  --row: 40px;
+  flex: 0 1 auto;
+}
+.reminder-table .grid {
+  min-width: 560px;
+}
+.reminder-table .col-mentions {
+  width: 22%;
+}
+.reminder-table .excluded td:not(:last-child),
+.reminder-table .excluded td span {
+  text-decoration: line-through;
+  color: #969db1;
+}
+.reminder-table button.danger {
+  color: var(--danger);
+}
+.reminder-table button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 1200px) {
+  .reminder-table .col-mentions {
+    width: 33%;
+  }
+}
+@media (max-width: 859px) {
+  .dialog-wide {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 32px);
+  }
+  .dialog-wide .dialog-head {
+    padding: 14px 16px;
+    min-height: 48px;
+  }
+  .dialog-wide .dialog-head h2 {
+    font-size: 19px;
+  }
+  .reminders-body {
+    padding: 4px 16px 16px;
+  }
+  .reminder-settings {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .reminder-options {
+    gap: 8px;
+  }
+  .reminder-options b {
+    margin-right: 0;
+  }
+  .reminder-options .check {
+    font-size: 13px;
+  }
+  .reminders-body h3 {
+    font-size: 16px;
+  }
+  .reminder-table {
+    min-height: 126px;
+  }
+  .reminder-table td:last-child,
+  .reminder-table th:last-child {
+    position: sticky;
+    right: 0;
+    border-left: 1px solid var(--line);
+  }
+  .reminders .dialog-foot {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .reminders .dialog-foot > .btn:not(.btn-link) {
+    padding: 0 10px;
+    min-width: 0;
   }
 }

@@ -1,222 +1,290 @@
 import { useState } from 'react'
 import { app, useApp, useData } from '../store'
-import type { Issue, ViewMode, SavedView } from '../domain/types'
-import { matches, textMatch, who, verName, today } from '../domain/utils'
+import type { ViewMode, SavedView, ViewPrefs, TrackKind, SortRule, Workspace } from '../domain/types'
+import { matches, textMatch, who, verName, today, compareItems, ticketStatus } from '../domain/utils'
+import { customFields } from '../domain/fields'
+import { viewList } from '../domain/views'
 import { saveCSV } from '../services/files'
-import {
-  Button,
-  Check,
-  Confirm,
-  Dropdown,
-  Empty,
-  Fold,
-  IconButton,
-  Popover,
-  Search,
-  cx,
-} from '../components/ui'
-import { RecoverSide, SideTitle, Split } from '../components/Shell'
+import { Button, Confirm, Dropdown, Empty, IconButton, Popover, Search, cx } from '../components/ui'
+import { RecoverSide, Split } from '../components/Shell'
+import { ColumnChooser } from '../components/ColumnChooser'
 import { bugCols, Issues, taskCols } from '../components/Issues'
+import ChangeMatrix from './ChangeMatrix'
 import { Timeline } from './Schedule'
 import Batch from './Batch'
-import { FilterBuilder, EditView, conditionText, presets, type Rules } from './Filters'
+import { FilterBuilder, SortBuilder, conditionText, type Rules } from './Filters'
+import { ViewTree, EditView, ArrangeViews } from './Views'
 import * as I from '../icons'
-type TrackKind = '任务' | '缺陷'
 const modes: ViewMode[] = ['任务列表', '工单列表', '甘特图']
-const orders = ['默认顺序', '优先级从高到低', '截止日期从近到远', '创建时间从新到旧', '实际工时从多到少']
-const compare = [
-  undefined,
-  (a: Issue, b: Issue) => a.priority.localeCompare(b.priority),
-  (a: Issue, b: Issue) => a.end.localeCompare(b.end),
-  (a: Issue, b: Issue) => b.created.localeCompare(a.created),
-  (a: Issue, b: Issue) => b.actual - a.actual,
-]
-function ViewTree({
-  views,
-  active,
+const modeIcons = [I.TextColumns, I.ListChecks, I.ChartBar]
+const modeColors = ['#2878ff', '#916cf5', '#ee3d94']
+const commonFields = ['创建人', '创建时间', '描述', '关注人', '跟进QA', '关联任务', '责任PM']
+const ganttFields = ['负责人', '状态', '计划排期', '实际运行']
+const ticketFields = ['负责人', '状态', '计划排期', '实际运行', '计划工时', '实际工时']
+function getHeaders(w: Workspace, kind: TrackKind, mode: ViewMode, version?: string) {
+  const task = kind === '任务',
+    gantt = mode === '甘特图',
+    work = mode === '工单列表'
+  const basic = gantt
+    ? ganttFields
+    : work
+      ? ticketFields
+      : task
+        ? taskCols.slice(0, 7)
+        : version
+          ? [
+              '状态',
+              '处理结果',
+              '缺陷处理人',
+              '回归验证负责人',
+              '优先级',
+              '跟进QA',
+              '关联任务',
+              '所属版本',
+            ]
+          : bugCols
+  const system = gantt
+    ? basic
+    : [
+        ...new Set([
+          ...basic,
+          ...(task
+            ? work
+              ? ['所属任务', '优先级', '所属版本']
+              : ['任务类型', ...taskCols]
+            : [...bugCols, '计划排期', '实际运行']),
+          ...commonFields,
+        ]),
+      ]
+  const fields = [
+    ...system.map((id) => ({ id, label: id })),
+    ...(!gantt
+      ? customFields(w, work ? '工单' : kind).map((f) => ({
+          id: 'field_' + f.id,
+          label: f.name,
+          custom: true,
+        }))
+      : []),
+  ]
+  return { basic, fields }
+}
+function ModePicker({
+  mode,
+  defaultMode,
   change,
-  create,
-  remove,
+  save,
 }: {
-  views: SavedView[]
-  active: SavedView
-  change: (id: string) => void
-  create: () => void
-  remove: (v: SavedView) => void
+  mode: ViewMode
+  defaultMode: ViewMode
+  change: (m: ViewMode) => void
+  save: (m: ViewMode) => void
 }) {
-  const [opened, expand] = useState(() => [
-    'NZ 视图',
-    '公共',
-    '个人',
-    ...(['assets', 'critical'].includes(active.id) ? ['美术视图'] : []),
-  ])
-  const custom = useData().views.filter((x) => x.kind === active.kind)
-  function toggle(label: string) {
-    expand(opened.includes(label) ? opened.filter((s) => s !== label) : [...opened, label])
-  }
-  function leaf(v: SavedView) {
-    return (
-      <div key={v.id} className={cx('view-leaf row', active.id === v.id && 'active')}>
-        <button
-          className="row grow"
-          aria-current={active.id === v.id ? 'page' : undefined}
-          onClick={() => change(v.id)}
-        >
-          <I.TextColumns size={15} />
-          <span className="ell">{v.name}</span>
-        </button>
-        {custom.includes(v) && (
-          <IconButton icon={I.Trash} label={'删除视图 ' + v.name} onClick={() => remove(v)} small />
-        )}
-      </div>
-    )
-  }
-  function folder(label: string, items: SavedView[]) {
-    const open = opened.includes(label)
-    return (
-      <div className="view-folder">
-        <Fold open={open} toggle={() => toggle(label)}>
-          <I.Folder weight="fill" size={16} />
-          {label}
-        </Fold>
-        {open && items.map(leaf)}
-      </div>
-    )
-  }
-  const hasFolders = ['scenes', 'lighting', 'assets', 'critical']
+  const [open, pop] = useState(false),
+    idx = modes.indexOf(mode)
+  const Icon = modeIcons[idx]
   return (
-    <>
-      <SideTitle
-        title="视图列表"
-        action={<IconButton label="新建视图" icon={I.Plus} size={18} onClick={create} />}
-      />
-      <div className="tree-list">
-        {['公共', '个人'].map((scope) => (
-          <div className="tree-group" key={scope}>
-            <div className="tree-label row">
+    <Popover
+      open={open}
+      onChange={pop}
+      width={188}
+      className="view-mode-pop"
+      content={
+        <div>
+          {modes.map((m) => (
+            <div key={m} className={cx('row mode-row', m === mode && 'blue')}>
               <button
-                className="grow"
-                aria-expanded={opened.includes(scope)}
-                onClick={() => toggle(scope)}
+                className="row grow"
+                type="button"
+                onClick={() => {
+                  change(m)
+                  pop(false)
+                }}
+                aria-pressed={mode === m}
               >
-                {scope}
+                {m}
+                {mode === m && <I.Check size={16} />}
               </button>
-              <IconButton
-                label={scope + '视图选项'}
-                icon={opened.includes(scope) ? I.DotsThree : I.CaretRight}
-                size={18}
-                onClick={() => toggle(scope)}
-              />
+              <button
+                className="mode-default"
+                type="button"
+                aria-label={m + (m === defaultMode ? '当前默认' : '设为默认')}
+                disabled={m === defaultMode}
+                onClick={() => {
+                  save(m)
+                  pop(false)
+                }}
+              >
+                {m === defaultMode ? '当前默认' : '设为默认'}
+              </button>
             </div>
-            {opened.includes(scope) && (
-              <>
-                {views.filter((v) => v.scope === scope && !hasFolders.includes(v.id)).map(leaf)}
-                {scope === '公共' && (
-                  <>
-                    {folder(
-                      'NZ 视图',
-                      views.filter((v) => ['scenes', 'lighting'].includes(v.id)),
-                    )}
-                    {folder(
-                      '美术视图',
-                      views.filter((v) => ['assets', 'critical'].includes(v.id)),
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-    </>
+          ))}
+        </div>
+      }
+    >
+      <Button variant="text">
+        <Icon color={modeColors[idx]} size={16} />
+        {mode}
+        <I.CaretDown size={12} weight="fill" />
+      </Button>
+    </Popover>
   )
+}
+function viewOptions(v: ViewPrefs): ViewPrefs {
+  return {
+    query: v.query,
+    conditions: v.conditions,
+    match: v.match,
+    workConditions: v.workConditions || [],
+    workMatch: v.workMatch || 'all',
+    order: v.order || [],
+    mode: v.mode || '任务列表',
+    expand: v.expand ?? true,
+    headers: v.headers || {},
+  }
 }
 export function Tracker({ kind, version }: { kind: TrackKind; version?: string }) {
   const w = useData(),
     sub = useApp((s) => s.route.sub)
-  const views = [...presets(kind), ...w.views.filter((v) => v.kind === kind)]
-  const active = views.find((v) => v.id === (version ? 'all' : sub)) || views[1]
+  const [local, switchTo] = useState('all'),
+    [side, show] = useState(() => typeof window !== 'undefined' && window.innerWidth > 1200)
+  const views = viewList(w, kind)
+  const active = views.find((v) => v.id === (version ? local : sub)) || views[version ? 0 : 1]
+  const key = (kind === '任务' ? 'task_' : 'bug_') + (version ? version + '_' : '') + active.id
+  const custom = w.views.some((v) => v.id === active.id)
+  const prefs = viewOptions(((!custom || version) && w.viewPreferences?.[key]) || active)
   return (
     <List
-      key={kind + active.id + (version || '') + JSON.stringify(active)}
+      key={key + JSON.stringify({ ...prefs, mode: undefined })}
       kind={kind}
       views={views}
       active={active}
       version={version}
+      side={side}
+      show={show}
+      prefs={prefs}
+      prefKey={key}
+      custom={custom}
+      go={(id) => {
+        if (version) {
+          switchTo(id)
+          if (window.innerWidth <= 1200) show(false)
+        } else app().go(kind, { sub: id })
+      }}
     />
   )
 }
-function List({
-  kind,
-  views,
-  active,
-  version,
-}: {
+type ListProps = {
   kind: TrackKind
   views: SavedView[]
   active: SavedView
   version?: string
-}) {
+  side: boolean
+  show: (visible: boolean) => void
+  prefs: ViewPrefs
+  prefKey: string
+  custom: boolean
+  go: (id: string) => void
+}
+function List({ kind, views, active, version, side, show, prefs, prefKey, custom, go }: ListProps) {
   const w = useData()
-  const [query, setQuery] = useState(active.query),
-    [rules, setRules] = useState<Rules>({ conditions: active.conditions, match: active.match })
+  const [draft, write] = useState(prefs)
   const [filter, toggleFilter] = useState(false),
-    [mode, setMode] = useState<ViewMode>('任务列表')
+    [sorting, sort] = useState(false),
+    [chooser, choose] = useState(false)
   const [save, setSave] = useState<SavedView>(),
-    [remove, setRemove] = useState<SavedView>()
-  const [hidden, hide] = useState<string[]>([]),
-    [expanded, expand] = useState(false),
-    [order, sort] = useState(0),
-    [selected, select] = useState<string[]>([])
+    [remove, setRemove] = useState<SavedView>(),
+    [arranging, arrange] = useState(false)
+  const [matrix, openMatrix] = useState(false)
+  const [selected, select] = useState<string[]>([]),
+    [dismissed, dismiss] = useState(false)
+  const [mode, setMode] = useState<ViewMode>(prefs.mode || '任务列表')
   const task = kind === '任务',
     work = mode === '工单列表',
     gantt = mode === '甘特图'
-  const cols = task ? taskCols : bugCols
-  const items = w.items.filter(
-    (i) =>
-      i.kind === kind &&
-      (!version || i.version === (version === 'pending' ? '' : version)) &&
-      textMatch(i, query) &&
-      matches(w, i, rules.conditions, rules.match),
+  const {
+    query,
+    conditions,
+    match,
+    workConditions = [],
+    workMatch,
+    order = [],
+    expand,
+    headers = {},
+  } = draft
+  const { basic, fields } = getHeaders(w, kind, mode, version)
+  const ordered = (headers[mode] || basic).filter((key) => fields.some((v) => v.id === key))
+  const changed = JSON.stringify(draft) !== JSON.stringify(prefs)
+  const inScope = w.items.filter(
+    (i) => i.kind === kind && (!version || i.version === (version === 'pending' ? '' : version)),
   )
-  if (order) items.sort(compare[order])
+  const filtered = inScope.filter((i) => textMatch(i, query) && matches(w, i, conditions, match))
+  const allowed = new Set(
+    filtered.flatMap((i) =>
+      i.tickets
+        .filter((t) => !work || matches(w, i, workConditions, workMatch, t))
+        .map((t) => i.id + ':' + t.id),
+    ),
+  )
+  const items = work
+    ? filtered.filter((i) => i.tickets.some((t) => allowed.has(i.id + ':' + t.id)))
+    : filtered
+  if (order.length) items.sort((a, b) => compareItems(w, a, b, order))
   const chosen = items.filter((i) => selected.includes(i.id))
-  const showRules =
-    JSON.stringify(active.conditions) !== JSON.stringify(rules.conditions) ||
-    rules.match !== active.match
-  function go(id: string) {
-    app().go(kind, { sub: id })
-    setRules({ conditions: active.conditions, match: active.match })
-    setQuery(active.query)
+  const changes = (patch: Partial<ViewPrefs>) => {
+    write({ ...draft, ...patch })
+    dismiss(false)
     select([])
   }
   function apply(r: Rules) {
-    setRules(r)
+    changes(r)
     toggleFilter(false)
+  }
+  function saveSort(order: SortRule[]) {
+    sort(false)
+    changes({ order })
+  }
+  function reset() {
+    write(prefs)
+    setMode(prefs.mode || '任务列表')
+    dismiss(false)
     select([])
   }
-  function saveView(r: Rules, replace = false) {
-    toggleFilter(false)
-    useApp.setState({ mobileSide: false })
-    setSave({ ...active, ...r, query, ...(replace ? {} : { scope: '个人', id: '', name: '' }) })
+  const closeSide = () => useApp.setState({ mobileSide: false })
+  function create() {
+    closeSide()
+    setSave({ ...draft, mode, kind, scope: '个人', id: '', name: '' })
+  }
+  async function persist(value: ViewPrefs = draft, caption = '当前视图已保存', keepEdits = false) {
+    const result = await app().send(
+      custom && !version
+        ? { type: 'view', value: { ...active, ...value } }
+        : { type: 'savePreferences', value, key: prefKey },
+      caption,
+    )
+    if (result) {
+      dismiss(false)
+      write((prev) => (keepEdits ? { ...prev, mode: value.mode } : value))
+    }
   }
   function download() {
     const valid = chosen.length ? chosen : items
     const data = valid.flatMap((i) =>
       work
-        ? i.tickets.map((t) => [
-            t.id,
-            t.name,
-            who(w, t.owner),
-            t.finished ? '已完成' : t.began ? '进行中' : '待启动',
-            i.priority,
-            verName(w, i.version),
-            t.start,
-            t.end,
-            String(t.planned),
-            String(t.actual),
-            i.title,
-          ])
+        ? i.tickets
+            .filter((t) => allowed.has(i.id + ':' + t.id))
+            .map((t) => [
+              t.id,
+              t.name,
+              who(w, t.owner),
+              ticketStatus(i, t),
+              i.priority,
+              verName(w, i.version),
+              t.unscheduled ? '' : t.start,
+              t.unscheduled ? '' : t.end,
+              String(t.planned),
+              String(t.actual),
+              i.title,
+            ])
         : [
             [
               i.id,
@@ -225,8 +293,8 @@ function List({
               i.status,
               i.priority,
               verName(w, i.version),
-              i.start,
-              i.end,
+              i.unscheduled ? '' : i.start,
+              i.unscheduled ? '' : i.end,
               String(i.planned),
               String(i.actual),
             ],
@@ -253,103 +321,144 @@ function List({
     )
     app().notify('已生成 ' + data.length + ' 条数据的 CSV')
   }
-  const columns = (
-    <Popover
-      width={215}
-      content={
-        <div className="col g12">
-          <div className="between">
-            <strong>自定义列</strong>
-            <Button small variant="link" onClick={() => hide([])}>
-              恢复默认
-            </Button>
-          </div>
-          {cols
-            .filter((c) => !work || c !== '当前工单')
-            .map((c) => (
-              <Check
-                checked={!hidden.includes(c)}
-                key={c}
-                onChange={(on) => hide(on ? hidden.filter((x) => x !== c) : [...hidden, c])}
-              >
-                {c}
-              </Check>
-            ))}
-        </div>
-      }
+  const count = conditions.length + (work ? workConditions.length : 0)
+  const enabled =
+    count > 0 &&
+    (JSON.stringify(prefs.conditions) !== JSON.stringify(conditions) ||
+      (work && workConditions.length > 0) ||
+      !!version)
+  const cols = (
+    <Button
+      variant="text"
+      className={cx('col-toggle', headers[mode] && 'blue')}
+      onClick={() => choose(true)}
     >
-      <Button variant="text" icon={I.Columns} className="col-toggle">
-        自定义列{hidden.length > 0 && ' · ' + (cols.length - hidden.length)}
+      <I.Columns weight="fill" size={16} />
+      <span>·{ordered.length}</span>自定义列
+    </Button>
+  )
+  const sortMenu = (
+    <Popover
+      width="max-content"
+      className="query-panel"
+      open={sorting}
+      onChange={sort}
+      align="center"
+      content={<SortBuilder kind={kind} value={order} apply={saveSort} close={() => sort(false)} />}
+    >
+      <Button variant="text" icon={I.SortDescending} className={order.length ? 'blue' : ''}>
+        排序{order.length > 0 ? ' · ' + order.length : ''}
       </Button>
     </Popover>
   )
-  const sortMenu = (
-    <Dropdown
-      items={orders.map((label, id) => ({ label, onClick: () => sort(id), active: order === id }))}
-    >
-      <Button variant="text" icon={I.SortDescending} className={order ? 'blue' : ''}>
-        排序
-      </Button>
-    </Dropdown>
+  const openNew = () =>
+    app().edit({ kind, pickType: kind === '任务', version: version === 'pending' ? '' : version })
+  const sidebar = (
+    <ViewTree
+      kind={kind}
+      views={views}
+      active={active}
+      change={go}
+      create={create}
+      collapse={version ? () => show(false) : undefined}
+      edit={(v) => {
+        closeSide()
+        setSave(v)
+      }}
+      remove={(v) => {
+        closeSide()
+        setRemove(v)
+      }}
+      arrange={() => {
+        closeSide()
+        arrange(true)
+      }}
+    />
   )
-  const enabled = rules.conditions.length > 0
-  const controls = (
-    <>
+  const content = (
+    <div className={cx('tracker', version ? 'embedded-list' : 'panel content-panel')}>
+      {changed && !dismissed && (
+        <div className="view-change row">
+          <I.Info weight="fill" size={19} color="var(--blue)" />
+          <span className="ell">
+            当前视图存在本地变更{active.scope === '公共' ? '，保存将对所有浏览者可见' : ''}
+          </span>
+          <Button variant="link" onClick={() => persist()}>
+            保存
+          </Button>
+          <Button variant="link" onClick={reset}>
+            重置
+          </Button>
+          <Button variant="link" onClick={create}>
+            另存为
+          </Button>
+          <IconButton label="关闭变更提示" icon={I.X} small onClick={() => dismiss(true)} />
+        </div>
+      )}
       <div className={cx('row list-header', version && 'embedded-header')}>
-        {!version && (
-          <>
-            <RecoverSide />
-            <h1 className="row">
-              <span className="view-icon">
-                <I.TextColumns size={16} weight="fill" />
-              </span>
-              <span className="ell">{active.name}</span>
-            </h1>
-            <span className="vline" />
-          </>
+        {version ? (
+          !side && <IconButton label="显示视图列表" icon={I.TextIndent} onClick={() => show(true)} />
+        ) : (
+          <RecoverSide />
         )}
-        <Search
-          value={query}
-          set={(q) => {
-            setQuery(q)
-            select([])
-          }}
-        />
+        <h1 className="row">
+          <span className="view-icon">
+            <I.TextColumns size={16} weight="fill" />
+          </span>
+          <span className="ell" data-tip={active.name}>
+            {active.name}
+          </span>
+        </h1>
+        <span className="vline" />
+        <Search value={query} set={(query) => changes({ query })} />
         <Popover
-          width={520}
+          width="max-content"
+          className="query-panel"
           open={filter}
           onChange={toggleFilter}
+          align="end"
           content={
             <FilterBuilder
-              rules={rules}
+              rules={draft}
               kind={kind}
+              work={work}
               onApply={apply}
-              onSave={version ? undefined : saveView}
+              onClose={() => toggleFilter(false)}
             />
           }
         >
-          <Button variant="text" className={cx('filter-open', showRules && enabled && 'blue')}>
+          <Button variant="text" className={cx('filter-open', (enabled || filter) && 'blue')}>
             <I.Funnel weight="fill" size={16} />
-            筛选{showRules && enabled && ' (' + rules.conditions.length + ')'}
+            {enabled ? '·' + count + ' ' : ''}筛选
           </Button>
         </Popover>
-        {!task && columns}
-        {!task && sortMenu}
+        {!task && cols}
+        {!task && !version && sortMenu}
         <span className="vline" />
         <span className="list-count muted ell" aria-live="polite">
-          共 {items.length} 条{kind}数据
-          {task && '，' + items.reduce((n, i) => n + i.tickets.length, 0) + ' 条工单数据'}
+          共 {items.length} 条{kind}数据{task && '，' + allowed.size + ' 条工单数据'}
         </span>
         <div className="push row list-new">
           <Dropdown
             align="end"
             items={[
-              !version && { label: '另存为视图', icon: I.FilePlus, onClick: () => saveView(rules) },
-              !version &&
-                w.views.includes(active) && {
-                  label: '更新当前视图',
-                  icon: I.NotePencil,
-                  onClick: () => saveView(rules, true),
+              { label: '另存为视图', icon: I.FilePlus, onClick: create },
+              custom && { label: '编辑视图', icon: I.NotePencil, onClick: () => setSave(active) },
+              { label: '保存当前视图', icon: I.Check, onClick: () => persist() },
+              { label: '自定义列', icon: I.Columns, onClick: () => choose(true) },
+              !work &&
+                !gantt && {
+                  label: chosen.length ? '取消选择' : '批量选择',
+                  icon: I.ListChecks,
+                  disabled: !items.length,
+                  onClick: () => select(chosen.length ? [] : [items[0].id]),
+                },
+              !work &&
+                !gantt && {
+                  label: '批量变更',
+                  icon: I.Columns,
+                  disabled: !items.length,
+                  onClick: () => openMatrix(true),
                 },
               {
                 label: chosen.length ? '导出选中项' : '导出筛选结果',
@@ -357,124 +466,93 @@ function List({
                 disabled: !items.length,
                 onClick: download,
               },
-              {
-                label: '重置当前视图',
-                icon: I.ArrowCounterClockwise,
-                onClick: () => {
-                  apply({ conditions: active.conditions, match: active.match })
-                  setQuery(active.query)
-                  hide([])
-                  sort(0)
-                  expand(false)
-                },
-              },
+              { label: '重置当前视图', icon: I.ArrowCounterClockwise, onClick: reset },
             ]}
           >
             <IconButton variant="plain" label="更多列表操作" icon={I.DotsThree} size={20} />
           </Dropdown>
-          <Button
-            variant="primary"
-            onClick={() => app().edit({ kind, version: version === 'pending' ? '' : version })}
-          >
+          <Button variant="primary" onClick={openNew}>
             新建{kind}
           </Button>
         </div>
       </div>
-      {(showRules || !!order) && (
+      {version && (!!conditions.length || !!order.length) && (
         <div className="rule-row active-filters">
-          {order > 0 && (
-            <button className="chip" onClick={() => sort(0)}>
-              {orders[order]} <I.X />
+          {order.map((rule, i) => (
+            <button className="chip" key={i} onClick={() => saveSort(order.filter((_, k) => k !== i))}>
+              {rule.field} {rule.direction === 'asc' ? '正序' : '倒序'} <I.X />
             </button>
-          )}
-          {showRules &&
-            rules.conditions.map((c, j) => (
-              <button
-                className="chip ell"
-                title={conditionText(w, c)}
-                onClick={() =>
-                  apply({ ...rules, conditions: rules.conditions.filter((_, k) => j !== k) })
-                }
-                key={j}
-              >
-                {conditionText(w, c)} <I.X />
-              </button>
-            ))}
-          {showRules && (
-            <Button
-              small
-              variant="link"
-              onClick={() => apply({ conditions: active.conditions, match: active.match })}
+          ))}
+          {conditions.map((c, j) => (
+            <button
+              className="chip ell"
+              data-tip={conditionText(w, c)}
+              onClick={() => changes({ conditions: conditions.filter((_, k) => j !== k) })}
+              key={j}
             >
-              恢复视图
-            </Button>
-          )}
+              {conditionText(w, c)}
+              <I.X />
+            </button>
+          ))}
         </div>
       )}
       {task && (
         <div className="row track-tools">
+          <ModePicker
+            mode={mode}
+            defaultMode={prefs.mode || '任务列表'}
+            change={(m) => {
+              setMode(m)
+              select([])
+            }}
+            save={(m) => {
+              setMode(m)
+              void persist({ ...prefs, mode: m }, '已将' + m + '设为默认', true)
+            }}
+          />
+          <span className="vline" />
+          {cols}
+          {!work && sortMenu}
           <Dropdown
-            items={modes.map((label, j) => ({
+            items={['默认展开', '默认收起'].map((label, i) => ({
               label,
-              icon: [I.TextColumns, I.ListChecks, I.ChartBar][j],
-              active: mode === label,
-              onClick: () => {
-                setMode(label)
-                select([])
-              },
+              active: !!expand === !i,
+              onClick: () => changes({ expand: !i }),
             }))}
           >
-            <Button variant="text">
-              <I.TextColumns className="blue" size={16} />
-              {mode}
-              <I.CaretDown size={12} weight="fill" />
+            <Button variant="text" icon={expand ? I.CornersOut : I.CornersIn}>
+              {expand ? '默认展开' : '默认收起'}
             </Button>
           </Dropdown>
-          {!gantt && (
-            <>
-              <span className="vline" />
-              {columns}
-            </>
-          )}
-          {sortMenu}
-          {!work && !gantt && (
-            <Button
-              variant="text"
-              className={expanded ? 'blue' : ''}
-              aria-pressed={expanded}
-              icon={expanded ? I.CornersIn : I.CornersOut}
-              onClick={() => expand(!expanded)}
-            >
-              {expanded ? '全部收起' : '默认展开'}
-            </Button>
-          )}
         </div>
       )}
-    </>
-  )
-  const content = (
-    <div className={cx('tracker', version ? 'embedded-list' : 'panel content-panel')}>
-      {controls}
       <div className={cx('list-content', !task && 'bugs-content', gantt && 'gantt-content')}>
         {gantt && items.length ? (
-          <Timeline items={items} grouped={false} />
+          <Timeline
+            items={items}
+            grouped={false}
+            key={'gantt' + expand}
+            expand={expand}
+            headers={ordered}
+            showActual
+          />
         ) : (
           <Issues
-            key={mode + expanded}
+            key={mode + String(expand)}
             items={items}
             kind={kind}
             work={work}
+            allowed={allowed}
+            headers={ordered}
             selection={work ? undefined : { ids: chosen.map((i) => i.id), set: select }}
-            expanded={expanded}
-            hidden={hidden}
+            expanded={expand}
             empty={
               <Empty title={'没有符合条件的' + kind} note="试试清除关键词或调整筛选条件">
                 <Button
                   small
-                  onClick={() => {
-                    setQuery('')
-                    apply({ match: 'all', conditions: [] })
-                  }}
+                  onClick={() =>
+                    changes({ query: '', match: 'all', conditions: [], workConditions: [] })
+                  }
                 >
                   清空筛选
                 </Button>
@@ -483,27 +561,52 @@ function List({
           />
         )}
       </div>
-      {chosen.length > 0 && <Batch rows={chosen} clear={() => select([])} />}
+      {matrix && (
+        <ChangeMatrix
+          rows={chosen.length ? chosen : items}
+          close={() => openMatrix(false)}
+          applied={() => select([])}
+        />
+      )}
+      {!!chosen.length && (
+        <Batch matrix={() => openMatrix(true)} rows={chosen} clear={() => select([])} />
+      )}
     </div>
   )
-  if (version) return content
   return (
-    <Split
-      sidebar={
-        <ViewTree
-          views={views}
-          active={active}
-          change={go}
-          create={() => saveView(rules)}
-          remove={(v) => {
-            useApp.setState({ mobileSide: false })
-            setRemove(v)
+    <>
+      {version ? (
+        <div className="version-planner">
+          {side && (
+            <>
+              <button
+                type="button"
+                aria-label="隐藏视图列表"
+                className="view-shade"
+                onClick={() => show(false)}
+              />
+              <aside className="local-tree">{sidebar}</aside>
+            </>
+          )}
+          {content}
+        </div>
+      ) : (
+        <Split sidebar={sidebar}>{content}</Split>
+      )}
+      {chooser && (
+        <ColumnChooser
+          locked={['编号', work ? '工单名称' : kind + '名称']}
+          fields={fields}
+          value={ordered}
+          onClose={() => choose(false)}
+          onApply={(ids) => {
+            choose(false)
+            changes({ headers: { ...headers, [mode]: ids } })
           }}
         />
-      }
-    >
-      {content}
+      )}
       {save && <EditView view={save} onClose={() => setSave(undefined)} onChange={go} />}
+      {arranging && <ArrangeViews kind={kind} onClose={() => arrange(false)} />}
       {remove && (
         <Confirm
           title="删除视图"
@@ -520,6 +623,6 @@ function List({
           确定删除「{remove.name}」吗？原有{kind}数据将保留。
         </Confirm>
       )}
-    </Split>
+    </>
   )
 }

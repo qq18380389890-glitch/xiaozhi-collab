@@ -2,6 +2,8 @@ import dayjs from 'dayjs'
 import type { Log } from '../domain/types'
 import { who } from '../domain/utils'
 import { app, useData } from '../store'
+import { FileTiles } from './Files'
+import { ActivityText } from './Conversation'
 import { Avatar, Empty } from './ui'
 import * as I from '../icons'
 export function Activity({ logs, showItem = false }: { logs: Log[]; showItem?: boolean }) {
@@ -29,7 +31,8 @@ export function Activity({ logs, showItem = false }: { logs: Log[]; showItem?: b
                 <Icon className="muted" size={15} />
                 <small className="muted">{dayjs(log.at).format('YYYY/MM/DD HH:mm')}</small>
               </div>
-              <p className="break">{log.text}</p>
+              <ActivityText text={log.text} />
+              {log.attachments && <FileTiles files={log.attachments} />}
               {showItem && item && (
                 <button className="link ell" onClick={() => app().detail(item.id)}>
                   {item.id} {item.title}

@@ -5,7 +5,6 @@ import {
   type ReactNode,
   type ReactElement,
   type CSSProperties,
-  type ChangeEventHandler,
   type InputHTMLAttributes,
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -62,7 +61,7 @@ export const IconButton = forwardRef<HTMLButtonElement, Btn & { label: string; s
         variant={variant}
         className={cx('icon-button', className)}
         aria-label={label}
-        title={label}
+        data-tip={label}
         {...props}
         ref={ref}
       >
@@ -129,20 +128,25 @@ export function Popover({
   open,
   onChange,
   width = 260,
+  side,
+  className,
 }: {
   children: ReactElement
   content: ReactNode
+  side?: 'top' | 'bottom' | 'left' | 'right'
   align?: 'start' | 'end' | 'center'
   open?: boolean
   onChange?: (v: boolean) => void
-  width?: number
+  width?: number | string
+  className?: string
 }) {
   return (
     <Pop.Root open={open} onOpenChange={onChange}>
       <Pop.Trigger asChild>{children}</Pop.Trigger>
       <Pop.Portal>
         <Pop.Content
-          className="flyout popover"
+          className={cx('flyout popover', className)}
+          side={side}
           align={align}
           sideOffset={6}
           style={{ width }}
@@ -191,6 +195,10 @@ export function Modal({
           aria-describedby={undefined}
           style={width ? ({ '--dialog-width': width + 'px' } as CSSProperties) : undefined}
           className={cx('dialog', drawer && 'drawer', className)}
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof HTMLElement && event.target.closest('[data-escape="local"]'))
+              event.preventDefault()
+          }}
           onOpenAutoFocus={(e) => {
             const el = (e.target as HTMLElement).querySelector<HTMLElement>('[data-autofocus]')
             if (el) {
@@ -249,14 +257,14 @@ export function Confirm({
     </Modal>
   )
 }
-export function Avatar({ id, size = 28 }: { id: string; size?: number }) {
+export function Avatar({ id, size = 28, portrait }: { id: string; size?: number; portrait?: number }) {
   const data = useData(),
     member = person(data, id),
-    n = member?.avatar ?? 8
+    n = portrait ?? member?.avatar ?? 8
   return (
     <span
       className="avatar"
-      title={member?.name}
+      data-tip={member?.name}
       aria-hidden
       style={{
         width: size,
@@ -269,7 +277,7 @@ export function Avatar({ id, size = 28 }: { id: string; size?: number }) {
 export function Person({ id, size = 28 }: { id: string; size?: number }) {
   const w = useData()
   return (
-    <span className="person" title={who(w, id)}>
+    <span className="person" data-tip={who(w, id)}>
       <Avatar id={id} size={size} />
       <span className="ell">
         {who(w, id)}
@@ -349,61 +357,15 @@ export function Search({
     </div>
   )
 }
-type Option = string | { label: string; value: string; disabled?: boolean }
-export function Select<T extends string = string>({
-  value,
-  onChange,
-  options,
-  label,
-  placeholder,
-  disabled,
-  className,
-  id,
-}: {
-  value: T
-  onChange: (s: T) => void
-  options: readonly Option[]
-  label?: string
-  placeholder?: string
-  disabled?: boolean
-  className?: string
-  id?: string
-}) {
-  return (
-    <span className={cx('select-wrap', className)}>
-      <select
-        id={id}
-        value={value}
-        aria-label={label}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value as T)}
-        className={cx(!value && placeholder && 'is-placeholder')}
-      >
-        {placeholder && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((o) =>
-          typeof o === 'string' ? (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ) : (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </option>
-          ),
-        )}
-      </select>
-      <I.CaretDown weight="fill" size={11} />
-    </span>
-  )
-}
+export { Select, MultiSelect, ComboText } from './Picker'
+export { DateRange, DateField } from './Dates'
+import { Select } from './Picker'
+
 export function MemberSelect({
   value,
   onChange,
   label = '负责人',
+  placeholder = '请选择',
   all,
   disabled,
 }: {
@@ -411,6 +373,7 @@ export function MemberSelect({
   onChange: (id: string) => void
   label?: string
   all?: string
+  placeholder?: string
   disabled?: boolean
 }) {
   const data = useData()
@@ -420,12 +383,20 @@ export function MemberSelect({
       value={value}
       onChange={onChange}
       label={label}
-      placeholder={all ? undefined : '请选择'}
+      searchable
+      minWidth={190}
+      placeholder={all ? undefined : placeholder}
       options={[
         ...(all ? [{ label: all, value: '' }] : []),
         ...data.members
           .filter((m) => !m.removed || m.id === value)
-          .map((m) => ({ label: m.name, value: m.id, disabled: m.removed })),
+          .map((m) => ({
+            label: m.name,
+            value: m.id,
+            disabled: m.removed,
+            icon: <Avatar id={m.id} size={22} />,
+            keywords: m.dept + ' ' + m.group,
+          })),
       ]}
     />
   )
@@ -523,28 +494,6 @@ export function Check({
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx('input', className)} {...props} />
 }
-export function DateRange({
-  start,
-  end,
-  set,
-  label = '计划排期',
-}: {
-  start: string
-  end: string
-  set: (a: string, b: string) => void
-  label?: string
-}) {
-  const field = (s: string, suffix: string, onChange: ChangeEventHandler<HTMLInputElement>) => (
-    <input aria-label={label + suffix} type="date" value={s} onChange={onChange} />
-  )
-  return (
-    <div className="date-range">
-      {field(start, '开始', (e) => set(e.target.value, end))}
-      <span>至</span>
-      {field(end, '结束', (e) => set(start, e.target.value))}
-    </div>
-  )
-}
 export function Tabs<T extends string>({
   items,
   value,
@@ -588,7 +537,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <I.FileMagnifyingGlass size={38} weight="light" />
+      <span className={cx('empty-art', title.includes('都完成') && 'complete-art')} aria-hidden />
       <strong>{title}</strong>
       {note && <span>{note}</span>}
       {children}
@@ -634,23 +583,32 @@ export function Fold({
 export function IssueAction({
   issue: i,
   primary = false,
+  ticket,
   output,
 }: {
   issue: Issue
   primary?: boolean
+  ticket?: string
   output?: string
 }) {
-  const next = nextAction(i)
+  const work = ticket ? i.tickets.find((t) => t.id === ticket) : current(i)
+  const next = nextAction(i, work)
   if (ended(i) && i.kind !== '缺陷') return null
+  if (i.kind === '缺陷' && i.type === '缺陷集' && i.status !== '关闭' && i.status !== '打开')
+    return (
+      <Button variant="link" onClick={() => app().detail(i.id)}>
+        办理
+      </Button>
+    )
   const alt =
-    current(i)?.check && next === '通过'
+    work?.check && next === '通过'
       ? '不通过'
       : i.kind === '缺陷' && i.status === '回归验证中'
         ? '重新打开'
         : i.kind === '反馈' && i.status !== '暂时搁置'
           ? '暂时搁置'
           : ''
-  const proceed = () => app().handle({ id: i.id, mode: next ? 'advance' : 'reopen', output })
+  const proceed = () => app().handle({ id: i.id, ticket, mode: next ? 'advance' : 'reopen', output })
   return (
     <div className={cx('issue-action', primary && 'primary-action')}>
       <Button small={!primary} variant={primary ? 'primary' : 'link'} onClick={proceed}>
@@ -664,6 +622,7 @@ export function IssueAction({
               onClick: () =>
                 app().handle({
                   id: i.id,
+                  ticket,
                   mode: alt === '不通过' ? 'reject' : alt === '重新打开' ? 'reopen' : 'pause',
                 }),
             },
@@ -685,8 +644,10 @@ export function HoursCell({
   value,
   onSave,
   label = '工时',
+  placeholder,
 }: {
   value: number
+  placeholder?: string
   onSave: (n: number) => Promise<boolean>
   label?: string
 }) {
@@ -711,12 +672,13 @@ export function HoursCell({
   return draft === null ? (
     <button
       type="button"
-      title={'编辑' + label}
+      aria-label={'编辑' + label}
+      data-tip={'编辑' + label}
       className={cx('hours-btn', !value && 'muted')}
       onClick={() => set(String(value || ''))}
     >
-      {value || '暂未填写'}
-      <I.PencilSimple size={13} />
+      {value || placeholder || <I.PencilSimpleLine size={18} />}{' '}
+      {value > 0 && <I.PencilSimple size={13} />}
     </button>
   ) : (
     <input

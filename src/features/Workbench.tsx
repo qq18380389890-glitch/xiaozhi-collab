@@ -11,6 +11,7 @@ import {
   Fold,
   KindIcon,
   Search,
+  IconButton,
   Status,
   Tabs,
 } from '../components/ui'
@@ -24,8 +25,8 @@ const periods = ['当前待办', '即将到达', '持续跟进'] as const
 type Period = (typeof periods)[number]
 const hints: Record<Period, string> = {
   当前待办: '需要尽快办理的事务，养成“经常看，及时办”的好习惯，可以让你的工作井然有序',
-  即将到达: '未来 7 天即将开始的工作，可提前确认排期和负责人',
-  持续跟进: '我关注且尚未结束的工作，便于持续查看进展',
+  即将到达: '不需立即办理的事务，可以预知后续的工作安排，提前做好规划',
+  持续跟进: '需要持续跟进的事务，随时关注，确保进度健康，交付达成目标',
 }
 const rules: Record<Kind, string[]> = {
   任务: [
@@ -39,15 +40,31 @@ const rules: Record<Kind, string[]> = {
     '缺陷跟进QA 等于 “自己（当前账号）”',
     '缺陷状态 不等于 “关闭”',
     '或',
-    '缺陷负责人 等于 “自己（当前账号）”',
+    '缺陷节点负责人 等于 “自己（当前账号）”',
     '节点状态 不等于 “已完成”',
   ],
-  管线实例: ['实例负责人 等于 “自己（当前账号）”', '实例状态 不等于 “已完成”'],
+  管线实例: [],
+  反馈: [],
+}
+const ownerRules: Record<Kind, string[]> = {
+  任务: ['任务负责人', '或', '工单负责人', '或', '任务责任PM', '或', '工单责任PM'],
+  缺陷: ['缺陷跟进QA', '或', '缺陷节点负责人'],
+  管线实例: [],
   反馈: [],
 }
 function WorkSidebar({ section }: { section: string }) {
   const data = useData()
   const [versions, setVersions] = useState(false)
+  const [closed, fold] = useState<string[]>([])
+  const participating = data.versions.filter(
+    (v) =>
+      v.owner === me ||
+      data.items.some(
+        (i) =>
+          i.version === v.id && (relevant(i) || i.pm === me || i.tickets.some((t) => t.owner === me)),
+      ),
+  )
+  const groups = [...new Set(participating.map((v) => v.milestone || '未分组'))]
   return (
     <>
       <div className="workspace-me row">
@@ -78,18 +95,65 @@ function WorkSidebar({ section }: { section: string }) {
           )}
         </button>
         {versions &&
-          data.versions.map((v) => (
-            <button className="sub-version" key={v.id} onClick={() => app().go('版本', { v: v.id })}>
-              <span className="row g4">
-                <I.Tag weight="fill" size={16} color="var(--blue)" />
-                <span className="ell">{v.name}</span>
-                <Status value={v.status} />
-              </span>
-              <small>
-                {dateStr(v.start)} - {dateStr(v.end)}
-              </small>
-            </button>
-          ))}
+          groups.map((name) => {
+            const list = participating.filter((v) => (v.milestone || '未分组') === name)
+            const status = list.every((v) => v.status === '已完成')
+              ? '已完成'
+              : list.some((v) => v.status !== '未开始')
+                ? '进行中'
+                : '未开始'
+            const open = !closed.includes(name)
+            return (
+              <div key={name} className="version-cluster">
+                <button
+                  className="sub-version cluster-toggle"
+                  aria-expanded={open}
+                  onClick={() => fold(open ? [...closed, name] : closed.filter((n) => n !== name))}
+                >
+                  <span className="row g4">
+                    {open ? (
+                      <I.CaretDown weight="fill" size={12} />
+                    ) : (
+                      <I.CaretRight weight="fill" size={12} />
+                    )}
+                    <I.Trophy weight="fill" size={16} color="var(--orange)" />
+                    <span className="ell" data-tip={name}>
+                      {name}
+                    </span>
+                    <Status value={status} />
+                  </span>
+                  <small>
+                    {dateStr(list.map((v) => v.start).sort()[0])} -{' '}
+                    {dateStr(
+                      list
+                        .map((v) => v.end)
+                        .sort()
+                        .at(-1),
+                    )}
+                  </small>
+                </button>
+                {open &&
+                  list.map((v) => (
+                    <button
+                      className="sub-version"
+                      key={v.id}
+                      onClick={() => app().go('版本', { v: v.id })}
+                    >
+                      <span className="row g4">
+                        <I.Tag weight="fill" size={16} color="var(--blue)" />
+                        <span className="ell" data-tip={v.name}>
+                          {v.name}
+                        </span>
+                        <Status value={v.status} />
+                      </span>
+                      <small>
+                        {dateStr(v.start)} - {dateStr(v.end)}
+                      </small>
+                    </button>
+                  ))}
+              </div>
+            )
+          })}
       </div>
     </>
   )
@@ -102,19 +166,36 @@ export default function Workbench() {
   const [tab, setTab] = useState<string>('全部待办')
   const [folded, setFolded] = useState<Kind[]>(['管线实例'])
   const [query, setSearch] = useState('')
+  const [searching, search] = useState(false)
   const [long, setLong] = useState<Kind[]>([])
   const inbox = section === '我的待办'
   const mine = data.items.filter((i) => {
-    if (section === '我关注的') return i.following
-    if (section === '我负责的') return i.owner === me
+    if (section === '我关注的')
+      return (
+        i.following ||
+        data.logs.some(
+          (log) =>
+            log.target === i.id && log.action === 'comment' && log.text.includes('@' + who(data, me)),
+        )
+      )
+    if (section === '我负责的')
+      return relevant(i) || (i.kind === '任务' && (i.pm === me || i.tickets.some((t) => t.owner === me)))
     if (section === '我的排期')
       return i.kind === '任务' && (i.owner === me || i.tickets.some((t) => t.owner === me))
     if (ended(i)) return false
     if (period === '持续跟进') return i.following
     if (!relevant(i)) return false
+    if (i.unscheduled) return period === '当前待办'
     return period === '当前待办' ? i.start <= today() : i.start > today() && i.start <= addDays(7)
   })
-  const tabs = inbox ? ['全部待办', ...kinds] : ['任务', '管线实例', '缺陷', '反馈']
+  const tabs = inbox
+    ? [
+        '全部待办',
+        ...kinds.filter(
+          (k) => k !== '反馈' || period === '当前待办' || mine.some((i) => i.kind === '反馈'),
+        ),
+      ]
+    : ['任务', '缺陷', '管线实例']
   const selected = tabs.includes(tab) ? tab : tabs[0]
   return (
     <Split sidebar={<WorkSidebar section={section} />}>
@@ -152,10 +233,31 @@ export default function Workbench() {
                 </div>
               </>
             ) : (
-              <Search value={query} set={setSearch} />
+              <div className="row work-hint">
+                <I.Info size={16} />
+                <span className="ell">
+                  {section === '我关注的'
+                    ? '我关注了或被添加为关注人，以及其他人提及我的所有事项'
+                    : '由我负责或参与的所有事项'}
+                </span>
+              </div>
+            )}
+            {selected !== '全部待办' && (
+              <div className="work-find row push">
+                {searching && <Search value={query} set={setSearch} autoFocus />}
+                <IconButton
+                  small
+                  label={searching ? '结束搜索' : '搜索当前列表'}
+                  icon={searching ? I.X : I.MagnifyingGlass}
+                  onClick={() => {
+                    search(!searching)
+                    setSearch('')
+                  }}
+                />
+              </div>
             )}
           </div>
-          <div className="work-switch">
+          <div className={cx('work-switch', !inbox && 'personal-switch')}>
             <Tabs
               kind="segment"
               label="事项类型"
@@ -171,114 +273,97 @@ export default function Workbench() {
               }}
             />
           </div>
-          {inbox && selected !== '全部待办' && (
-            <div className="row work-search">
-              <Search value={query} set={setSearch} />
-              <Button
-                icon={I.ArrowSquareOut}
-                variant="text"
-                onClick={() =>
-                  app().go(
-                    selected === '任务'
-                      ? '任务'
-                      : selected === '缺陷'
-                        ? '缺陷'
-                        : selected === '管线实例'
-                          ? '管线'
-                          : '工作台',
-                    { sub: selected === '反馈' ? '我负责的' : undefined },
+          {inbox && selected === '全部待办' && !mine.length ? (
+            <div className="work-finished">
+              <Empty title="所有的事项都完成了！" />
+            </div>
+          ) : (
+            <div className="work-groups">
+              {kinds
+                .filter((k) => selected === '全部待办' || selected === k)
+                .map((kind) => {
+                  const rows = mine.filter((i) => i.kind === kind && textMatch(i, query))
+                  const open = selected !== '全部待办' || !folded.includes(kind)
+                  const limit = selected === '全部待办' && !long.includes(kind)
+                  const rule = inbox
+                    ? rules[kind]
+                    : section === '我关注的'
+                      ? kind === '管线实例'
+                        ? []
+                        : ['关注人 等于 “自己（当前账号）”']
+                      : ownerRules[kind].map((n) => (n === '或' ? n : n + ' 等于 “自己（当前账号）”'))
+                  return (
+                    <section className="work-group" key={kind}>
+                      {selected === '全部待办' && (
+                        <Fold
+                          open={open}
+                          toggle={() =>
+                            setFolded((v) =>
+                              v.includes(kind) ? v.filter((k) => k !== kind) : [...v, kind],
+                            )
+                          }
+                        >
+                          <KindIcon kind={kind} />
+                          <strong>
+                            {kind}({rows.length})
+                          </strong>
+                        </Fold>
+                      )}
+                      {open && (
+                        <>
+                          {rule.length > 0 && (
+                            <div className="rule-row">
+                              {rule.map((s, k) =>
+                                s === '或' ? (
+                                  <small key={k}>{s}</small>
+                                ) : (
+                                  <span className="chip ell" key={k} data-tip={s}>
+                                    {s}
+                                  </span>
+                                ),
+                              )}
+                            </div>
+                          )}
+                          {rows.length ? (
+                            <Issues
+                              items={limit ? rows.slice(0, 10) : rows}
+                              kind={kind}
+                              home
+                              singleHome={inbox && selected !== '全部待办'}
+                            />
+                          ) : (
+                            <Empty
+                              title={query ? '未找到匹配的' + kind : '暂无' + kind}
+                              note={query ? '换一个关键词或清空搜索试试' : undefined}
+                            >
+                              {query ? (
+                                <Button variant="light" small onClick={() => setSearch('')}>
+                                  清空搜索
+                                </Button>
+                              ) : (
+                                <Button
+                                  small
+                                  variant="link"
+                                  icon={I.Plus}
+                                  onClick={() => app().edit({ kind })}
+                                >
+                                  新建{kind}
+                                </Button>
+                              )}
+                            </Empty>
+                          )}
+                          {limit && rows.length > 10 && (
+                            <Button variant="link" onClick={() => setLong((list) => [...list, kind])}>
+                              显示更多（{rows.length - 10} 条）
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </section>
                   )
-                }
-              >
-                {selected === '反馈'
-                  ? '我负责的'
-                  : '进入' + (selected === '管线实例' ? '管线' : selected)}
-              </Button>
+                })}
             </div>
           )}
-          <div className="work-groups">
-            {kinds
-              .filter((k) => selected === '全部待办' || selected === k)
-              .map((kind) => {
-                const rows = mine.filter((i) => i.kind === kind && textMatch(i, query))
-                const open = selected !== '全部待办' || !folded.includes(kind)
-                const limit = selected === '全部待办' && !long.includes(kind)
-                const rule =
-                  period === '当前待办' && inbox
-                    ? rules[kind]
-                    : [
-                        section === '我关注的' || period === '持续跟进'
-                          ? '关注人 等于 “自己（当前账号）”'
-                          : section === '我负责的'
-                            ? '负责人 等于 “自己（当前账号）”'
-                            : '计划开始时间 在 “未来 7 天”',
-                      ]
-                return (
-                  <section className="work-group" key={kind}>
-                    {selected === '全部待办' && (
-                      <Fold
-                        open={open}
-                        toggle={() =>
-                          setFolded((v) =>
-                            v.includes(kind) ? v.filter((k) => k !== kind) : [...v, kind],
-                          )
-                        }
-                      >
-                        <KindIcon kind={kind} />
-                        <strong>
-                          {kind}({rows.length})
-                        </strong>
-                      </Fold>
-                    )}
-                    {open && (
-                      <>
-                        {rule.length > 0 && (
-                          <div className="rule-row">
-                            {rule.map((s, k) =>
-                              s === '或' ? (
-                                <small key={k}>{s}</small>
-                              ) : (
-                                <span className="chip ell" key={k} title={s}>
-                                  {s}
-                                </span>
-                              ),
-                            )}
-                          </div>
-                        )}
-                        {rows.length ? (
-                          <Issues items={limit ? rows.slice(0, 10) : rows} kind={kind} home />
-                        ) : (
-                          <Empty
-                            title={query ? '未找到匹配的' + kind : '暂无' + kind}
-                            note={query ? '换一个关键词或清空搜索试试' : undefined}
-                          >
-                            {query ? (
-                              <Button variant="light" small onClick={() => setSearch('')}>
-                                清空搜索
-                              </Button>
-                            ) : (
-                              <Button
-                                small
-                                variant="link"
-                                icon={I.Plus}
-                                onClick={() => app().edit({ kind })}
-                              >
-                                新建{kind}
-                              </Button>
-                            )}
-                          </Empty>
-                        )}
-                        {limit && rows.length > 10 && (
-                          <Button variant="link" onClick={() => setLong((list) => [...list, kind])}>
-                            显示更多（{rows.length - 10} 条）
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </section>
-                )
-              })}
-          </div>
         </section>
       )}
     </Split>

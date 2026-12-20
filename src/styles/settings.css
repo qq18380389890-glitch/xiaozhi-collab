@@ -306,17 +306,6 @@
 .mobile-members {
   display: none;
 }
-@media (min-width: 1351px) {
-  .members-grid .grid col:nth-child(3) {
-    width: 27% !important;
-  }
-  .members-grid .grid col:nth-child(5) {
-    width: 23% !important;
-  }
-  .members-grid .grid col:nth-child(6) {
-    width: 70px !important;
-  }
-}
 @media (max-width: 720px) {
   .members-grid {
     display: none;
@@ -337,5 +326,205 @@
   }
   .member-toolbar {
     margin-bottom: 10px;
+  }
+}
+.field-manager .member-nav h3 {
+  font-size: 14px;
+  line-height: 22px;
+  margin: 0 4px 11px;
+}
+.field-manager .member-toolbar .search-box {
+  width: 245px;
+  max-width: 55%;
+}
+.field-manager .member-list {
+  padding: 15px 31px 25px;
+}
+.field-link {
+  max-width: 100%;
+  gap: 6px;
+  width: 100%;
+  height: 38px;
+}
+.field-link .ell {
+  min-width: 0;
+}
+.field-link:hover {
+  color: var(--blue);
+}
+.field-link > span:not(.ell) {
+  color: var(--blue);
+  border: 1px solid #bad4ff;
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 18px;
+  flex: none;
+}
+.field-grid .grid td,
+.field-grid .grid th {
+  padding: 0 15px;
+}
+.field-grid .cell-field-name {
+  cursor: pointer;
+}
+.overlay:has(+ .field-drawer) {
+  background: transparent;
+}
+.dialog.drawer.field-drawer {
+  top: 148px;
+  height: calc(100dvh - 148px);
+  border-left: 1px solid var(--line);
+  box-shadow: -2px 0 12px #17224112;
+}
+.field-drawer .dialog-head {
+  min-height: 62px;
+  padding-inline: 14px;
+  gap: 8px;
+}
+.field-drawer .dialog-head h2 {
+  font-size: 18px;
+  display: flex;
+}
+.field-drawer .dialog-head .btn {
+  height: 28px;
+  width: 28px;
+  border-radius: 4px;
+}
+.field-drawer .dialog-body {
+  padding: 17px 15px 32px;
+  flex: 1;
+}
+.field-drawer .dialog-foot {
+  padding-inline: 16px;
+  gap: 8px;
+}
+.field-definition {
+  gap: 25px;
+}
+.field-definition .field {
+  gap: 5px;
+}
+.field-definition .field-label {
+  min-height: 22px;
+}
+.field-definition .input {
+  padding-inline: 15px;
+}
+.field-definition :is(.input, .pick-trigger):disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--soft);
+}
+.field-definition .check + .check {
+  margin-left: 24px;
+}
+.field-definition .radio-group {
+  min-height: 28px;
+}
+.options-list > .row {
+  gap: 3px;
+}
+.options-list > .row + .row {
+  margin-top: 8px;
+}
+.options-list > .row button {
+  color: #9a9fb6;
+  width: 18px;
+}
+.options-list > .row .order-handle {
+  margin-left: -3px;
+}
+.options-list > .row .icon-button {
+  margin-right: -3px;
+}
+.options-list > .row button:hover {
+  color: var(--blue);
+}
+.options-list .input:is([aria-invalid='true'], :focus:placeholder-shown) {
+  border-color: var(--danger);
+}
+.add-field-option {
+  height: 24px;
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue);
+  width: calc(100% - 34px);
+  margin: 0 17px;
+}
+.add-field-option:not(.text-add):before {
+  content: '';
+  width: 100%;
+  border-top: 1px solid #98baff;
+  position: absolute;
+}
+.add-field-option svg {
+  z-index: 1;
+  background: #fff;
+}
+.add-field-option.text-add {
+  width: auto;
+  margin: 6px 0;
+  gap: 4px;
+}
+.field-definition .radio-group {
+  flex-wrap: wrap;
+}
+.compact-definition {
+  gap: 18px;
+}
+.compact-definition .radio-group {
+  gap: 9px;
+}
+@media (max-width: 930px) {
+  .field-manager .member-list {
+    padding: 12px;
+  }
+  .field-manager .member-toolbar {
+    flex-wrap: wrap;
+  }
+  .field-manager .member-toolbar .search-box {
+    flex: 1;
+    min-width: 94px;
+  }
+}
+@media (max-width: 720px) {
+  .dialog.drawer.field-drawer {
+    top: 0;
+    height: 100dvh;
+  }
+  .field-manager .member-toolbar .group-select {
+    width: 100px;
+  }
+  .field-manager .member-toolbar .search-box {
+    order: 3;
+    min-width: 100%;
+  }
+  .field-definition {
+    gap: 18px;
+  }
+}
+.settings-mode {
+  padding-right: 12px;
+  font-size: 17px;
+}
+.settings-mode .btn.icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 4px;
+}
+@media (min-width: 931px) {
+  .settings-page .settings-tabs {
+    padding-inline: 30px;
+  }
+  .settings-content {
+    margin: 16px 12px;
+  }
+  .field-manager .member-nav {
+    width: 200px;
   }
 }

@@ -1,0 +1,671 @@
+/* Directory and role settings share a 200px tree and the same grid insets. */
+.directory-page,
+.permissions {
+  --row: 39px;
+  min-width: 0;
+}
+:is(.directory-page, .permissions) .member-list {
+  padding: 15px 31px 16px;
+}
+:is(.directory-page, .permissions) .member-nav {
+  width: 200px;
+}
+:is(.directory-page, .permissions) .member-list > .empty {
+  flex: 1;
+  min-height: 0;
+  padding: 0 12px min(72px, 8vh);
+}
+:is(.directory-page, .permissions) .member-list > .empty .empty-art {
+  width: 64px;
+  height: 55px;
+}
+.directory-page .member-sub {
+  padding-left: 45px;
+  margin-block: 4px;
+}
+.directory-page .member-sub .grow {
+  text-align: left;
+}
+.directory-page .member-sub.active {
+  color: var(--blue);
+  background: var(--hover);
+}
+.directory-page .member-sub:hover {
+  background: var(--tag);
+}
+.group-section > .row > .btn,
+.directory-page .member-sub > .btn {
+  margin-right: 6px;
+  width: 22px;
+  height: 22px;
+}
+.directory-page .member-sub > .btn[data-state='open'] {
+  opacity: 1;
+  background: #dfe1e9;
+}
+.directory-page .group-section > .row {
+  padding-right: 6px;
+}
+.directory-page .group-section .fold {
+  font-weight: 400;
+  color: var(--ink);
+  gap: 12px;
+}
+.directory-page .group-section .fold svg {
+  color: var(--secondary);
+}
+.directory-page .members-grid {
+  max-height: 100%;
+  flex: 0 1 auto;
+}
+.directory-page .grid td:is(.cell-role, .cell-dept, .cell-group) {
+  padding-inline: 2px;
+}
+.directory-page .grid td.cell-group {
+  padding-inline: 10px;
+}
+.directory-page .grid .cell-action {
+  padding-inline: 2px;
+}
+.directory-page .grid .cell-name button {
+  display: flex;
+  align-items: center;
+}
+.directory-page .grid .select-wrap {
+  width: 100%;
+}
+.directory-page .grid .select-wrap .pick-trigger {
+  border-color: transparent;
+  background: transparent;
+  height: 35px;
+}
+.directory-page
+  .grid
+  .select-wrap:not(:hover):not(:focus-within)[data-expanded='false']
+  :is(.pick-chip button, .pick-end) {
+  display: none;
+}
+.directory-page .grid .select-wrap:hover .pick-trigger {
+  border-color: var(--line);
+  background: white;
+}
+.directory-page .grid .cell-dept > .cell > .row,
+.directory-page .grid .cell-role > .cell > .row {
+  padding-left: 8px;
+}
+.directory-page .chip {
+  max-width: 108px;
+  background: var(--tag);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.directory-page .pick-tags .pick-chip {
+  max-width: 106px;
+}
+.directory-page .grid .pick-tags {
+  left: 8px;
+  gap: 4px;
+}
+.directory-page .member-bottom,
+.permissions .member-bottom {
+  flex: none;
+  margin: auto -31px -16px;
+  padding: 11px 31px;
+  min-height: 52px;
+}
+:is(.permissions, .directory-page) .member-bottom > .btn.red {
+  border-color: var(--danger);
+}
+.dialog.group-modal .dialog-head,
+.dialog.directory-modal .dialog-head {
+  padding: 20px 24px 12px;
+  height: auto;
+  min-height: 64px;
+}
+.dialog.group-modal .dialog-head h2,
+.dialog.directory-modal .dialog-head h2 {
+  font-size: 24px;
+}
+.dialog.group-modal .dialog-body {
+  padding: 16px 24px 40px;
+}
+.dialog.group-modal .dialog-foot,
+.dialog.directory-modal .dialog-foot {
+  border-top: 1px solid var(--line);
+  height: 64px;
+  padding: 12px 24px;
+  min-height: 64px;
+  flex: none;
+}
+.directory-modal .dialog-head {
+  border-bottom: 1px solid var(--line);
+}
+.dialog.directory-modal {
+  max-height: calc(100dvh - 24px);
+}
+.dialog.directory-modal.in-role .dialog-head {
+  display: grid;
+  grid-template-columns: 1fr 24px;
+  gap: 2px;
+  min-height: 88px;
+}
+.directory-modal .dialog-head small {
+  color: var(--secondary);
+  font-size: 12px;
+  grid-row: 2;
+  grid-column: 1;
+}
+.directory-modal .dialog-head .icon-button {
+  grid-row: 1;
+  grid-column: 2;
+}
+.directory-modal .add-fictional {
+  margin-right: auto;
+}
+.directory-body {
+  height: 400px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+}
+.directory-left,
+.directory-right {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+}
+.directory-left {
+  border-right: 1px solid var(--line);
+}
+.directory-left .search-box {
+  margin: 0 23px;
+  min-height: 36px;
+  width: auto;
+  flex: none;
+}
+.directory-channel {
+  height: 62px;
+  flex: none;
+  margin-inline: 24px;
+  text-align: left;
+  padding-inline: 4px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+}
+.directory-channel[aria-expanded='true'] .push {
+  transform: rotate(90deg);
+}
+.directory-channel:is(:hover, [aria-expanded='true']) {
+  color: var(--blue);
+}
+.directory-list {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 0 11px;
+  overscroll-behavior: contain;
+}
+.directory-list > small {
+  display: block;
+  margin: 14px 16px 2px;
+}
+.directory-person,
+.directory-list > .check {
+  min-height: 48px;
+  display: flex;
+  width: 100%;
+  padding: 4px 16px;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.directory-person .col,
+.directory-list > .check > .col {
+  gap: 0;
+  line-height: 18px;
+}
+.directory-person:hover,
+.directory-list > .check:hover {
+  background: var(--tag);
+}
+.directory-right .directory-person {
+  padding-left: 12px;
+  padding-right: 7px;
+}
+.directory-count {
+  margin: 0 24px 6px;
+  line-height: 36px;
+  color: var(--secondary);
+}
+.directory-person .btn {
+  color: var(--muted);
+}
+.remove-member.popover {
+  padding: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.remove-member p {
+  margin: 0 0 10px;
+}
+.remove-member .btn-danger {
+  min-width: 74px;
+}
+.remove-member .btn-link {
+  color: var(--ink);
+}
+.permissions .member-nav h4 {
+  margin: 2px 4px 12px;
+}
+.permissions .member-nav .side-item {
+  height: 40px;
+  margin-bottom: 4px;
+}
+.role-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.role-content .role-tabs {
+  padding-left: 22px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.role-tabs .select-wrap.role-mobile-select {
+  display: none;
+}
+.role-tabs .tabs {
+  height: 46px;
+}
+.role-tabs .tabs button {
+  border-width: 3px;
+}
+.role-members .member-toolbar .btn,
+.directory-page .member-toolbar .btn-primary {
+  min-width: 90px;
+}
+.role-members.with-batch .member-toolbar {
+  display: none;
+}
+.role-members .grid-box {
+  flex: 0 1 auto;
+  max-height: 100%;
+}
+.role-members .grid {
+  --row: 40px;
+}
+.role-members:not(.with-batch) {
+  padding-bottom: 0;
+}
+.permission-grid {
+  border: 1px solid var(--line);
+  overflow: auto;
+  min-height: 0;
+  border-radius: 8px;
+  max-height: 100%;
+  max-width: 100%;
+}
+.permission-grid table {
+  width: 100%;
+  min-width: 520px;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.permission-grid :is(th, td) {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.permission-grid thead th {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+  color: var(--secondary);
+  height: 39px;
+  padding: 0 16px;
+  vertical-align: middle;
+  z-index: 2;
+}
+.permission-grid tbody th {
+  padding: 12px 16px;
+}
+.permission-grid td {
+  padding: 0;
+}
+.permission-cell {
+  width: 100%;
+  container: points / inline-size;
+}
+.permission-grid tr > :last-child {
+  border-right: none;
+}
+.permission-grid tbody:last-child tr:last-child > *,
+.permission-grid tbody:last-child [scope='rowgroup'] {
+  border-bottom: 0;
+}
+.permission-grid .check {
+  align-items: center;
+  font-size: 14px;
+  display: inline-flex;
+  gap: 7px;
+  white-space: normal;
+  min-width: 0;
+}
+.permission-grid .check input {
+  flex: none;
+  margin: 0;
+}
+.access-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.access-point {
+  padding: 12px 4px 12px 16px;
+  min-height: 46px;
+  display: flex;
+  align-items: flex-start;
+}
+.access-point.locked label {
+  cursor: default;
+}
+.access-point.restricted,
+.access-point.restricted label {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.permission-grid .access-point.locked:not(.restricted) input:disabled {
+  opacity: 0.84;
+}
+@container points (min-width:600px) {
+  .access-points {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container points (min-width:800px) {
+  .access-points {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container points (min-width:1000px) {
+  .access-points {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@container points (min-width:1254px) {
+  .access-points {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.role-members .pager {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+}
+.pager {
+  flex: none;
+  color: var(--secondary);
+  gap: 12px;
+  padding: 11px 0;
+  min-height: 51px;
+}
+.pager .select-wrap {
+  width: 98px;
+}
+.pager .pick-box .pick-trigger {
+  height: 28px;
+  padding-left: 9px;
+}
+.pager .page-buttons {
+  margin-left: auto;
+}
+.pager .page-buttons :is(.icon-button, .page-number) {
+  height: 28px;
+  min-width: 28px;
+  border-radius: 4px;
+  background: var(--tag);
+  color: var(--secondary);
+}
+.pager .page-number.active,
+.pager .page-number:hover {
+  color: white;
+  background: var(--blue);
+}
+.pager input.input {
+  height: 28px;
+  width: 42px;
+  padding: 0 4px;
+  text-align: center;
+}
+@media (min-width: 931px) {
+  .settings-page:has(.directory-page, .permissions) .settings-tabs {
+    padding: 0 30px;
+  }
+  .settings-page:has(.directory-page, .permissions) .settings-content {
+    margin: 16px 12px;
+  }
+  .directory-page .members-grid .grid .cell-name,
+  .directory-page .members-grid .grid .cell-select,
+  .directory-page .members-grid .grid .cell-action {
+    left: auto !important;
+    right: auto !important;
+    box-shadow: none;
+  }
+  .directory-page .members-grid .grid td.cell-name,
+  .directory-page .members-grid .grid td.cell-select,
+  .directory-page .members-grid .grid td.cell-action {
+    position: static;
+  }
+  .directory-page .members-grid .grid td.cell-action {
+    border-left: 0;
+  }
+}
+@media (max-width: 930px) {
+  :is(.directory-page, .permissions) .member-list {
+    padding: 12px;
+  }
+  :is(.directory-page, .permissions) .member-bottom {
+    margin: auto -12px -12px;
+    padding: 10px 12px;
+  }
+  .role-content .role-tabs {
+    padding: 8px 12px 0;
+  }
+  .role-tabs .select-wrap.role-mobile-select {
+    display: flex;
+    width: 146px;
+  }
+  .role-content .role-tabs .tabs {
+    gap: 12px;
+  }
+  .role-content .role-tabs .tabs button {
+    padding-inline: 2px;
+  }
+  .directory-page .members-grid .grid .cell-action,
+  .directory-page .members-grid .grid .cell-name {
+    right: auto !important;
+    left: auto !important;
+  }
+  .role-content .member-toolbar {
+    flex-wrap: wrap;
+  }
+  .pager {
+    gap: 6px;
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 545px) {
+  .directory-body {
+    grid-template-columns: 54% 46%;
+  }
+  .directory-person,
+  .directory-list > .check {
+    padding: 4px 2px;
+    gap: 5px;
+  }
+  .directory-list {
+    padding-inline: 5px;
+  }
+  .directory-right .directory-person {
+    padding: 4px;
+  }
+  .directory-left .search-box,
+  .directory-channel,
+  .directory-count {
+    margin-inline: 8px;
+  }
+  .directory-count {
+    font-size: 12px;
+  }
+  .directory-person .avatar,
+  .directory-list .avatar {
+    width: 23px !important;
+    height: 23px !important;
+  }
+  .directory-person .btn {
+    min-width: 16px;
+    width: 16px;
+  }
+  .dialog.directory-modal .dialog-foot {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .dialog.directory-modal .dialog-foot .btn {
+    min-width: 62px;
+  }
+  .role-content .role-tabs {
+    flex-wrap: wrap;
+  }
+  .role-content .role-tabs .tabs {
+    height: 38px;
+  }
+  .role-content .member-toolbar .search-box {
+    width: 100%;
+    order: 3;
+    flex: 1 1 128px;
+  }
+  .pager .page-buttons {
+    margin-left: 0;
+  }
+  .access-points {
+    grid-template-columns: 1fr;
+  }
+}
+.permission-dot {
+  width: 6px;
+  height: 6px;
+  display: block;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.fixed-role .permission-grid .check:has(input:disabled) {
+  color: inherit;
+  cursor: default;
+}
+.fixed-role .permission-grid .check input:checked:disabled {
+  opacity: 1;
+  background: var(--blue);
+  border-color: var(--blue);
+  cursor: default;
+}
+.permission-grid .locked:not(.restricted) .check {
+  color: var(--ink);
+}
+.permission-grid .access-point.locked:not(.restricted) .check input:checked:disabled {
+  opacity: 1;
+}
+.directory-page .grid .cell > .select-wrap {
+  vertical-align: middle;
+}
+.directory-page .grid .cell:has(.select-wrap) {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+:is(.directory-modal, .directory-page, .permissions) .check input {
+  width: 12px;
+  height: 12px;
+}
+:is(.directory-modal, .directory-page, .permissions) .check input:checked::before {
+  width: 3px;
+  height: 6px;
+}
+:is(.directory-modal, .directory-page, .permissions) .check input:indeterminate::before {
+  width: 6px;
+  height: 0;
+}
+@media (max-width: 640px) {
+  .permission-grid table,
+  .permission-grid tbody,
+  .permission-grid tr,
+  .permission-grid th,
+  .permission-grid td,
+  .permission-grid thead {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .permission-grid colgroup,
+  .permission-grid thead th:not(:first-child) {
+    display: none;
+  }
+  .permission-grid thead {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  .permission-grid tr {
+    border: 0;
+  }
+  .permission-grid thead th:first-child {
+    display: flex;
+    align-items: center;
+  }
+  .permission-grid tbody th {
+    padding: 9px 12px;
+    border-right: none;
+  }
+  .permission-grid tbody th[scope='rowgroup'] {
+    background: var(--tag);
+    font-weight: 600;
+  }
+  .permission-grid tbody th[scope='row'] {
+    background: var(--hover);
+    padding-left: 20px;
+  }
+  .permission-grid .access-points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .access-point {
+    min-height: 42px;
+    padding: 10px 5px 10px 13px;
+  }
+  .permission-grid .check {
+    font-size: 13px;
+  }
+  .role-content .member-toolbar .search-box {
+    order: 0;
+  }
+  .role-content .role-mobile-select {
+    max-width: 39%;
+  }
+  .role-content .role-tabs .tabs {
+    flex: 1;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .role-members .grid col.col-name {
+    width: 118px !important;
+  }
+  .role-members .grid col.col-uid {
+    width: 94px !important;
+  }
+  .role-members .grid {
+    --grid-tighten: 248px;
+  }
+}

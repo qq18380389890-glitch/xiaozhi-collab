@@ -134,3 +134,144 @@ describe('接口约定与访问边界', () => {
     expect((await send()).status).toBe(200)
   })
 })
+it('组合筛选、工单条件和自定义列可通过 API 保存，排序条件上限为三条', async () => {
+  const order = [
+    { field: '优先级', direction: 'asc' },
+    { field: '状态', direction: 'desc' },
+    { field: '创建时间', direction: 'desc' },
+  ]
+  const prefs = {
+    type: 'savePreferences',
+    key: 'task_open',
+    value: {
+      query: '',
+      mode: '工单列表',
+      match: 'all',
+      conditions: [
+        { field: '计划开始时间', value: '今日（当前日期）', op: '等于', logic: 'any', group: 'g1' },
+      ],
+      workConditions: [{ field: '状态', op: '等于', value: '已完成' }],
+      headers: { 工单列表: ['负责人', '状态'] },
+      order,
+    },
+  }
+  expect((await send(prefs)).status).toBe(200)
+  expect((await read()).viewPreferences?.task_open).toEqual(prefs.value)
+  const invalid = await send({ ...prefs, value: { ...prefs.value, order: [...order, order[0]] } }, 1)
+  expect(invalid.ok).toBe(false)
+  expect((await read()).rev).toBe(1)
+})
+it('补齐工单必填输出与审核原子提交，校验失败后状态和字段均保持原样', async () => {
+  const id = 'T101367',
+    cmd = { type: 'advance', id, action: '通过', hours: 2 }
+  const incomplete = {
+    qaText: '确认拖动区间',
+    qaDates: '2026-12-20|2026-12-18',
+    qaSummary: '核验冲突提醒',
+    qaConfirm: '1',
+  }
+  expect((await send(cmd)).status).toBe(422)
+  expect((await send({ ...cmd, ticketFields: incomplete })).status).toBe(422)
+  const before = await read()
+  expect(before.rev).toBe(0)
+  expect(before.items.find((i) => i.id === id)?.tickets[1].fields).toBeUndefined()
+  const ticketFields = { ...incomplete, qaDates: '2026-12-18|2026-12-20' }
+  const res = await send({ ...cmd, ticketFields })
+  expect(res.status).toBe(200)
+  const ticket = (await read()).items.find((i) => i.id === id)?.tickets[1]
+  expect(ticket).toMatchObject({ fields: ticketFields, actual: 2, finished: businessDay(now) })
+})
+it('字段配置限定任务类型、取值与人员范围，已保存的字段不允许直接更改内容类型', async () => {
+  const value = {
+    category: '字段管理',
+    name: '复核设计师',
+    description: '',
+    active: true,
+    required: false,
+    id: '',
+    options: [],
+    field: { kind: '人员单选', target: '任务', groups: ['group:设计组'] },
+  }
+  const result = await send({ type: 'config', value })
+  expect(result.status).toBe(200)
+  const id = ((await result.json()) as Result).created!
+  const write = (owner: string) =>
+    send({ type: 'patch', ids: ['T32931'], patch: { fields: { [id]: owner } } }, 1)
+  expect((await write('u5')).status).toBe(422)
+  expect(
+    (
+      await send(
+        { type: 'config', value: { ...value, id, field: { kind: '单行文本', target: '任务' } } },
+        1,
+      )
+    ).status,
+  ).toBe(422)
+  expect((await write('u1')).status).toBe(200)
+  expect((await read()).items[0].fields?.[id]).toBe('u1')
+})
+it('锁定中的版本只接受管理员逐项确认且有原因的调整，已完成版本无法覆盖', async () => {
+  const w = await read()
+  const v = w.versions[0]
+  expect((await send({ type: 'version', value: { ...v, lockOut: true } })).status).toBe(200)
+  const move = { type: 'patch', ids: ['T32931'], patch: { version: 'v2' }, reason: '转入角色版本联调' }
+  expect((await send(move, 1)).status).toBe(422)
+  expect((await send({ ...move, confirmScope: true, reason: '' }, 1)).status).toBe(422)
+  expect((await send({ ...move, confirmScope: true, ids: ['T32931', 'T32932'] }, 1)).status).toBe(422)
+  expect((await send({ ...move, confirmScope: true, patch: { version: 'v4' } }, 1)).status).toBe(422)
+  expect((await send({ ...move, confirmScope: true }, 1)).status).toBe(200)
+  const updated = await read()
+  expect(updated.versions[0].lockOut).toBe(true)
+  expect(updated.logs[0].text).toMatch(/确认锁定范围变更.*转入角色版本联调/)
+})
+it('评论与工单绑定，校验回复、附件和编辑权限', async () => {
+  const work = (await read()).items.find((x) => x.id === 'T32931')!.tickets[1].id
+  const image = { id: 'art', bytes: 1024, name: '标注.png', mime: 'image/png' }
+  const add = { type: 'comment', ids: ['T32931'], text: '', work, replyTo: 'l2', attachments: [image] }
+  for (const payload of [
+    { ...add, work: 'missing' },
+    { ...add, replyTo: 'l0' },
+    { ...add, text: '字'.repeat(201) },
+    { ...add, attachments: [] },
+    { ...add, attachments: [image, image] },
+    { ...add, attachments: [{ ...image, name: 'bad.exe' }] },
+    { type: 'reviseComment', id: 'l2', text: '无权限' },
+    { type: 'removeComment', id: 'l1' },
+  ])
+    expect((await send(payload)).status).toBe(422)
+  expect((await send(add)).status).toBe(200)
+  const comment = (await read()).logs[0]
+  expect(comment).toMatchObject({ replyTo: 'l2', work, attachments: [image] })
+  const id = comment.id
+  expect((await send({ type: 'reviseComment', id, text: '附件标注已更新' }, 1)).status).toBe(200)
+  expect((await read()).logs[0]).toMatchObject({
+    text: '附件标注已更新',
+    editedAt: new Date(now).toISOString(),
+    attachments: [image],
+  })
+  expect((await send({ type: 'removeComment', id }, 2)).status).toBe(200)
+  expect((await read()).logs.some((l) => l.id === id)).toBe(false)
+})
+it('评论与事项分别校验附件上限，拒绝超额输入且保留原文', async () => {
+  const attachments = Array.from({ length: 6 }, (_, i) => ({
+    id: 'proof' + i,
+    name: i + '.webp',
+    mime: 'image/webp',
+    bytes: 100,
+  }))
+  expect((await send({ type: 'patch', ids: ['T32931'], patch: { attachments } }, 0)).status).toBe(422)
+  expect(
+    (await send({ type: 'comment', ids: ['T32931'], text: '示例评审', attachments }, 0)).status,
+  ).toBe(200)
+  const first = (await read()).logs[0]
+  expect(first.attachments).toHaveLength(6)
+  const extra = { id: 'proof6', name: '7.mp4', mime: 'video/mp4', bytes: 1000 }
+  expect(
+    (
+      await send(
+        { type: 'reviseComment', id: first.id, text: '七份附件', attachments: [...attachments, extra] },
+        1,
+      )
+    ).status,
+  ).toBe(422)
+  expect((await read()).logs[0].text).toBe('示例评审')
+})

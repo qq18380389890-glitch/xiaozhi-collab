@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { fileMark, formats, attachmentLimit } from '../domain/attachments'
 import type { Attachment } from '../domain/types'
 import { formatSize } from '../domain/utils'
 import { accept, download, getFile, removeFile, saveFile, validateFile } from '../services/files'
@@ -39,7 +40,9 @@ export function FilePreview({ file, onClose }: { file: Attachment; onClose: () =
       onClose={onClose}
       footer={
         <>
-          <small className="grow secondary">{formatSize(file.bytes)} · 本机附件</small>
+          <small className="grow secondary">
+            {formatSize(file.bytes)} · {file.id.startsWith('sample-') ? '示例附件' : '本机附件'}
+          </small>
           <Button onClick={onClose}>关闭</Button>
           <Button
             variant="primary"
@@ -59,12 +62,25 @@ export function FilePreview({ file, onClose }: { file: Attachment; onClose: () =
           <Loader label="正在读取文件…" />
         ) : file.mime.startsWith('image/') ? (
           <img alt={file.name} src={url} onError={() => setError('图片解码失败，可下载后核对格式。')} />
+        ) : file.mime.startsWith('video/') ? (
+          <video
+            controls
+            playsInline
+            aria-label={file.name}
+            src={url}
+            onError={() => setError('此浏览器无法播放该视频，可下载后查看。')}
+          />
         ) : file.mime === 'application/pdf' ? (
           <object type="application/pdf" data={url} aria-label={file.name}>
             <Empty title="此浏览器不支持 PDF 预览" note="请下载到本机查看。" />
           </object>
-        ) : (
+        ) : file.mime.startsWith('text/') ? (
           <pre>{plain}</pre>
+        ) : (
+          <div className="col center g16">
+            <FileSymbol file={file} />
+            <span className="secondary">此格式请下载后用本机应用打开</span>
+          </div>
         )}
       </div>
     </Modal>
@@ -76,15 +92,10 @@ export function FileList({ files, remove }: { files: Attachment[]; remove?: (f: 
   return (
     <div className="file-list">
       {files.map((f) => {
-        const Icon = f.mime.startsWith('image/')
-          ? I.Image
-          : f.mime === 'application/pdf'
-            ? I.FilePdf
-            : I.FileText
         return (
           <div className="row" key={f.id}>
-            <button className="row grow" title={'预览 ' + f.name} onClick={() => open(f)}>
-              <Icon size={17} className="blue" />
+            <button className="row grow" data-tip={'预览 ' + f.name} onClick={() => open(f)}>
+              <FileSymbol file={f} size={18} />
               <span className="ell">{f.name}</span>
             </button>
             <small className="muted shrink0">{formatSize(f.bytes)}</small>
@@ -100,7 +111,7 @@ export function FileList({ files, remove }: { files: Attachment[]; remove?: (f: 
   )
 }
 // Track new blobs separately. Cancelling a draft must preserve the saved attachments.
-export function useDraftFiles(initial: Attachment[]) {
+export function useDraftFiles(initial: Attachment[], limit = attachmentLimit) {
   const [files, set] = useState(initial)
   const [error, fail] = useState('')
   const [progress, report] = useState<{ name: string; n: number }>()
@@ -116,8 +127,7 @@ export function useDraftFiles(initial: Attachment[]) {
   }, [])
   function commit() {
     added.current.clear()
-    for (const old of initial)
-      if (!files.some((f) => f.id === old.id)) void removeFile(old.id).catch(() => undefined)
+    // Previously committed files are reclaimed when their last reference leaves the workspace.
   }
   async function add(list: File[]) {
     if (!list.length || progress) return
@@ -126,7 +136,7 @@ export function useDraftFiles(initial: Attachment[]) {
     fail('')
     for (const file of list) {
       if (!alive.current) return
-      const warning = validateFile(file, results)
+      const warning = validateFile(file, results, limit)
       if (warning) {
         errors.push(file.name + ' · ' + warning)
         continue
@@ -193,7 +203,12 @@ export function Uploader({
       <button
         type="button"
         className={cx('drop-area center', over && 'dragover')}
-        onClick={() => picker.current?.click()}
+        onClick={() => {
+          if (picker.current) {
+            picker.current.accept = accept
+            picker.current.click()
+          }
+        }}
         disabled={!!draft.progress}
         onDragOver={(e) => {
           e.preventDefault()
@@ -233,9 +248,138 @@ export function Uploader({
         }
       />
       <small className="muted">
-        支持图片、PDF、TXT 和 CSV，最多 5 个，每个不超过 5
+        支持{formats}，最多 {attachmentLimit} 个，每个不超过 5
         MB。文件仅保存在本机，文件名会随演示数据保存，请使用示例文件。
       </small>
+    </div>
+  )
+}
+export function FileSymbol({ file, size = 60 }: { file: Attachment; size?: number }) {
+  if (file.mime.startsWith('video/')) return <I.PlayCircle size={size} className="blue" />
+  if (file.mime.startsWith('image/')) return <I.Image size={size} className="blue" />
+  const mark = fileMark(file)
+  const color =
+    ({ W: '#2878ff', X: '#00ad08', P: '#f68a00', PDF: '#ea5052' } as Record<string, string>)[mark] ||
+    '#979cb4'
+  return (
+    <svg aria-hidden width={Math.ceil(size * 0.82)} height={size} viewBox="0 0 50 60">
+      <path fill={color} d="M3 0h31l16 16v41q0 3-3 3H3q-3 0-3-3V3Q0 0 3 0" />
+      <path fill="#fff" opacity=".66" d="M34 0v13q0 3 3 3h13Z" />
+      {mark === 'ZIP' ? (
+        <g fill="#fff">
+          {Array.from({ length: 8 }, (_, i) => (
+            <rect key={i} width="5" height="4.5" x={i % 2 === 0 ? 21 : 26} y={i * 4.5} />
+          ))}
+          <rect x="22" y="37" rx="1" width="7" height="9" fill="none" stroke="white" strokeWidth="2" />
+        </g>
+      ) : (
+        <text
+          x="25"
+          y="45"
+          fontFamily="Arial,sans-serif"
+          textAnchor="middle"
+          fontSize={mark.length === 1 ? 29 : 17}
+          fill="#fff"
+        >
+          {mark}
+        </text>
+      )}
+    </svg>
+  )
+}
+function Thumbnail({ file }: { file: Attachment }) {
+  const [url, set] = useState('')
+  useEffect(() => {
+    if (!file.mime.startsWith('image/') && !file.mime.startsWith('video/')) return
+    let active = true,
+      src = ''
+    void getFile(file.id)
+      .then((blob) => {
+        if (active && blob) {
+          src = URL.createObjectURL(blob)
+          set(src)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      if (src) URL.revokeObjectURL(src)
+    }
+  }, [file])
+  if (url && file.mime.startsWith('video/'))
+    return (
+      <>
+        <video
+          src={url}
+          preload="metadata"
+          muted
+          playsInline
+          aria-hidden="true"
+          onError={() => set('')}
+        />
+        <I.PlayCircle size={33} weight="fill" className="play-preview" />
+      </>
+    )
+  return url ? <img alt={file.name} src={url} onError={() => set('')} /> : <FileSymbol file={file} />
+}
+export function FileTiles({
+  files,
+  remove,
+  editing = false,
+}: {
+  files: Attachment[]
+  remove?: (file: Attachment) => void
+  editing?: boolean
+}) {
+  const [preview, open] = useState<Attachment>()
+  if (!files.length) return null
+  async function save(file: Attachment) {
+    const blob = await getFile(file.id).catch(() => undefined)
+    if (!blob) return open(file)
+    const src = URL.createObjectURL(blob)
+    download(src, file.name)
+    window.setTimeout(() => URL.revokeObjectURL(src), 1500)
+  }
+  return (
+    <div className={cx('file-tiles', editing && 'draft-tiles')}>
+      {files.map((f) => (
+        <div key={f.id} className="file-tile">
+          <button
+            className="tile-face center"
+            type="button"
+            aria-label={'查看附件 ' + f.name}
+            onClick={() => open(f)}
+            data-tip={editing ? f.name : undefined}
+          >
+            <Thumbnail file={f} />
+          </button>
+          {!editing && (
+            <span className="tile-shade center">
+              <span aria-hidden="true" className="tile-hint">
+                查看文件
+              </span>
+              <button
+                type="button"
+                data-tip="下载文件"
+                aria-label={'下载附件 ' + f.name}
+                onClick={() => void save(f)}
+              >
+                <I.DownloadSimple size={16} />
+              </button>
+              <small className="ell">{f.name}</small>
+            </span>
+          )}
+          {editing && (
+            <small className="ell" data-tip={f.name}>
+              {f.name}
+            </small>
+          )}
+          {remove && (
+            <IconButton icon={I.X} small label={'移除 ' + f.name} onClick={() => remove(f)} size={13} />
+          )}
+        </div>
+      ))}
+      {preview && <FilePreview file={preview} onClose={() => open(undefined)} />}
     </div>
   )
 }

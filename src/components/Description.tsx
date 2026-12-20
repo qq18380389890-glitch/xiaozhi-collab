@@ -1,5 +1,9 @@
-import { Fragment, useRef, useState } from 'react'
-import { IconButton, cx } from './ui'
+import { Fragment, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { app, useApp } from '../store'
+import { accept } from '../domain/attachments'
+import type { Issue } from '../domain/types'
+import { FileList, FileTiles, useDraftFiles } from './Files'
+import { IconButton, cx, Button } from './ui'
 import * as I from '../icons'
 export function Description({ value }: { value: string }) {
   // A deliberately small Markdown subset rendered as text nodes, without injecting HTML.
@@ -10,12 +14,14 @@ export function Description({ value }: { value: string }) {
           {j > 0 && '\n'}
           {line
             .replace(/^- /, '• ')
-            .split(/(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*)/)
+            .split(/(\*\*[^*]+\*\*|~~[^~]+~~|\+\+[^+]+\+\+|\*[^*]+\*)/)
             .map((s, k) =>
               k % 2 === 0 ? (
                 s
               ) : s.startsWith('**') ? (
                 <b key={k}>{s.slice(2, -2)}</b>
+              ) : s.startsWith('++') ? (
+                <u key={k}>{s.slice(2, -2)}</u>
               ) : s.startsWith('~~') ? (
                 <s key={k}>{s.slice(2, -2)}</s>
               ) : (
@@ -32,16 +38,28 @@ export function Editor({
   set,
   label,
   attach,
+  actions,
+  previewFiles,
+  underline = false,
   placeholder = '请输入',
 }: {
   value: string
   set: (value: string) => void
   label: string
-  attach?: () => void
+  attach?: RefObject<HTMLInputElement | null>
+  actions?: ReactNode
+  previewFiles?: ReactNode
+  underline?: boolean
   placeholder?: string
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [preview, show] = useState(false)
+  function pick(images = false) {
+    if (!attach?.current) return
+    const field = attach.current
+    field.accept = images ? 'image/png,image/jpeg,image/webp' : accept
+    field.click()
+  }
   function format(marker: string, list = false) {
     const el = input.current
     if (!el) return
@@ -68,31 +86,41 @@ export function Editor({
   }
   return (
     <div className={cx('rich-editor', preview && 'preview')}>
-      {preview ? (
-        <Description value={value || '暂无描述'} />
-      ) : (
-        <textarea
-          ref={input}
-          aria-label={label}
-          maxLength={2000}
-          value={value}
-          onChange={(e) => set(e.target.value)}
-          placeholder={placeholder}
-        />
-      )}
+      <div className="editor-writing">
+        {previewFiles}
+        {preview ? (
+          <Description value={value || '暂无描述'} />
+        ) : (
+          <textarea
+            ref={input}
+            rows={Math.min(12, Math.max(3, Math.ceil(value.length / 56) + value.split('\n').length - 1))}
+            aria-label={label}
+            maxLength={2000}
+            value={value}
+            onChange={(e) => set(e.target.value)}
+            placeholder={placeholder}
+          />
+        )}
+      </div>
+      <small className="muted editor-count">{value.length}/2000</small>
       <div className="row g4">
         {!preview && (
           <>
             <IconButton icon={I.TextB} small label="加粗" onClick={() => format('**')} />
             <IconButton icon={I.TextItalic} small label="斜体" onClick={() => format('*')} />
-            <IconButton icon={I.TextStrikethrough} small label="删除线" onClick={() => format('~~')} />
+            {underline ? (
+              <IconButton icon={I.TextUnderline} small label="下划线" onClick={() => format('++')} />
+            ) : (
+              <IconButton icon={I.TextStrikethrough} small label="删除线" onClick={() => format('~~')} />
+            )}
             <span className="vline" />
             <IconButton icon={I.ListNumbers} label="有序列表" small onClick={() => format('1.', true)} />
             <IconButton icon={I.ListDashes} label="无序列表" small onClick={() => format('-', true)} />
             {attach && (
               <>
                 <span className="vline" />
-                <IconButton icon={I.Paperclip} small label="添加附件" onClick={attach} />
+                <IconButton icon={I.ImageSquare} small label="添加图片" onClick={() => pick(true)} />
+                <IconButton icon={I.Paperclip} small label="添加附件" onClick={() => pick()} />
               </>
             )}
           </>
@@ -103,8 +131,114 @@ export function Editor({
           label={preview ? '继续编辑' : '预览描述'}
           onClick={() => show(!preview)}
         />
-        <small className="push muted">{value.length}/2000</small>
+        {actions && <div className="row push g12">{actions}</div>}
       </div>
+    </div>
+  )
+}
+function DescriptionDraft({ issue, close }: { issue: Issue; close: () => void }) {
+  const [value, set] = useState(issue.description)
+  const pending = useApp((s) => s.pending)
+  const picker = useRef<HTMLInputElement>(null)
+  const draft = useDraftFiles(issue.attachments)
+  async function save() {
+    const result = await app().send(
+      { type: 'patch', ids: [issue.id], patch: { description: value.trim(), attachments: draft.files } },
+      issue.kind + '描述已更新',
+    )
+    if (result) {
+      draft.commit()
+      close()
+    }
+  }
+  return (
+    <div className="description-draft">
+      <input
+        ref={picker}
+        className="sr"
+        tabIndex={-1}
+        aria-label="选择描述附件"
+        type="file"
+        multiple
+        accept={accept}
+        onChange={(e) => {
+          if (e.currentTarget.files) void draft.add(Array.from(e.currentTarget.files))
+          e.currentTarget.value = ''
+        }}
+      />
+      <Editor
+        label={'编辑' + issue.kind + '描述'}
+        value={value}
+        set={set}
+        attach={picker}
+        actions={
+          <>
+            <Button small disabled={pending} onClick={close}>
+              取消
+            </Button>
+            <Button
+              small
+              busy={pending}
+              variant="primary"
+              disabled={!!draft.progress || !value.trim()}
+              onClick={save}
+            >
+              确定
+            </Button>
+          </>
+        }
+        previewFiles={
+          draft.files.length ? (
+            <div className="description-files">
+              <FileList
+                files={draft.files.filter((f) => !f.mime.startsWith('image/'))}
+                remove={draft.progress ? undefined : draft.remove}
+              />
+              <FileTiles
+                editing
+                files={draft.files.filter((f) => f.mime.startsWith('image/'))}
+                remove={draft.progress ? undefined : draft.remove}
+              />
+            </div>
+          ) : null
+        }
+      />
+      {draft.progress && <progress max="100" value={draft.progress.n} />}
+      {draft.error && (
+        <small className="red break" role="alert">
+          {draft.error}
+        </small>
+      )}
+      {!value.trim() && (
+        <small role="alert" className="red">
+          请填写{issue.kind}描述
+        </small>
+      )}
+    </div>
+  )
+}
+export function DescriptionField({ issue }: { issue: Issue }) {
+  const [editing, edit] = useState(false)
+  if (editing) return <DescriptionDraft issue={issue} close={() => edit(false)} />
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={'编辑' + issue.kind + '描述'}
+      className="description-field"
+      onClick={() => edit(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          edit(true)
+        }
+      }}
+    >
+      {issue.description ? (
+        <Description value={issue.description} />
+      ) : (
+        <span className="muted">暂无内容</span>
+      )}
     </div>
   )
 }

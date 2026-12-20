@@ -1,0 +1,312 @@
+.issue-flow > .empty {
+  height: 100%;
+}
+.issue-flow > .empty strong {
+  font-weight: 400;
+  color: var(--secondary);
+}
+.issue-flow .flow:not(.flow-large) .flow-bar > :is(.btn, .text-sm):not(:last-child) {
+  display: none;
+}
+.issue-flow .draft-table .btn.icon-button {
+  opacity: 0;
+}
+.issue-flow .draft-table tr:hover .btn,
+.issue-flow .draft-table .btn:focus {
+  opacity: 1;
+}
+.issue-flow .draft-table td,
+.issue-flow .draft-table th {
+  padding: 4px 8px;
+}
+.flow:not(.flow-detail) .node-graph .flow-card,
+.draft-map .flow-card {
+  padding: 4px 10px;
+}
+.flow:not(.flow-detail) .node-graph .flow-card::before,
+.draft-map .flow-card::before {
+  display: none;
+}
+.draft-map .node-graph .flow-card {
+  border: 1px dashed #cdced6;
+}
+.draft-map .node-graph .flow-card:hover {
+  border-color: var(--blue);
+}
+.draft-map.flow-large .flow-pane {
+  height: 100%;
+}
+.plan-editor {
+  gap: 14px;
+  min-width: 0;
+}
+.step-sheet > .plan-editor {
+  flex: none;
+}
+.plan-table {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: auto;
+  max-width: 100%;
+  color: var(--secondary);
+}
+.plan-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.plan-table th,
+.plan-table td {
+  border-inline-end: 1px solid var(--line);
+  white-space: nowrap;
+  text-align: left;
+  background: #fff;
+  padding: 1px;
+  height: 39px;
+}
+.plan-table tr[data-over] td {
+  box-shadow: inset 0 2px var(--blue);
+}
+.plan-table th {
+  font-weight: 400;
+  vertical-align: top;
+  background: var(--soft);
+  padding: 10px 15px;
+}
+.plan-table tr > :last-child {
+  border-right: 0;
+  position: sticky;
+  right: 0;
+  box-shadow: -5px 0 6px -3px #23335821;
+  z-index: 2;
+  padding-inline: 12px;
+}
+.plan-table th .check {
+  display: flex;
+  color: var(--ink);
+  margin-top: 4px;
+}
+.plan-table td {
+  border-block-start: 1px solid var(--line);
+}
+.plan-table tr > :first-child {
+  padding-left: 14px;
+}
+.plan-table td.blank-row {
+  text-align: center;
+}
+.plan-table .row {
+  gap: 3px;
+}
+.plan-table .row:has(.inherit-control) {
+  gap: 0;
+}
+.plan-table .row > .input {
+  flex: 1;
+}
+.plan-table td:nth-child(3) .row:has(> span) {
+  padding-left: 13px;
+}
+.plan-table .row > .btn {
+  min-width: 0;
+  padding: 0 4px;
+}
+.plan-table .pick-trigger,
+.plan-table .input {
+  height: 36px;
+  min-height: 36px;
+}
+.plan-table .pick-trigger {
+  color: var(--ink);
+}
+.plan-table .inherit-control {
+  flex: 0 0 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+}
+.plan-table .inherit-control:hover {
+  background: var(--hover);
+  color: var(--blue);
+}
+.plan-table .inherit-control + .select-wrap .pick-trigger {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.plan-table .child-error .pick-trigger {
+  border-color: var(--danger);
+}
+.add-child-menu.popover,
+.delete-row-menu.popover {
+  padding: 9px 10px;
+}
+.add-child-menu .search-box {
+  width: 100%;
+  height: 36px;
+}
+.add-child-menu .col {
+  max-height: 210px;
+  overflow: auto;
+  margin-top: 6px;
+}
+.add-child-menu .menu-item {
+  min-height: 36px;
+}
+.child-fields .dialog-head {
+  border-bottom: 0;
+}
+.child-fields .dialog-head h2 {
+  font-size: 22px;
+}
+.child-fields .dialog-body {
+  gap: 24px;
+  padding: 18px 24px 32px;
+}
+@media (min-width: 931px) {
+  .issue-form.big {
+    top: 24px;
+    left: 24px;
+    width: calc(100vw - 48px);
+    height: calc(100dvh - 48px);
+  }
+  .big .issue-form-body .basic-fields {
+    width: clamp(343px, 30%, 560px);
+    padding: 24px;
+    gap: 24px;
+  }
+  .big .issue-form-body .basic-fields h4 {
+    margin-bottom: -6px;
+  }
+  .issue-flow {
+    padding: 12px;
+  }
+  .issue-flow > .step-sheet {
+    padding: 24px;
+    box-shadow: 0 5px 10px #202e4812;
+  }
+  .issue-flow .flow:not(.dependency) .flow-pane {
+    height: 288px;
+  }
+  .issue-flow .flow-label {
+    margin: 13px 0 8px;
+  }
+  .issue-flow .flow-instruct {
+    font-size: 13px;
+  }
+  .issue-flow .draft-table tr:not(:hover):not(:focus-within) .icon-button {
+    visibility: hidden;
+  }
+}
+@media (min-height: 1200px) and (min-width: 931px) {
+  .issue-form.big {
+    top: 56px;
+    height: calc(100dvh - 112px);
+  }
+}
+@media (max-width: 720px) {
+  .plan-table tr > :last-child {
+    position: static;
+  }
+  .issue-flow > .empty {
+    height: 224px;
+  }
+  .plan-editor .flow-pane {
+    height: 164px;
+  }
+}
+.plan-table .select-wrap {
+  width: 100%;
+  min-width: 0;
+}
+.plan-table .row > .select-wrap {
+  flex: 1;
+}
+.plan-table .inherit-control + .select-wrap .pick-trigger {
+  padding-inline-start: 9px;
+}
+.plan-table {
+  scroll-padding-inline-end: 178px;
+}
+.plan-table tr > td:last-child:not(.blank-row) {
+  padding-inline: 10px;
+}
+.plan-table .input {
+  color: var(--ink);
+}
+.plan-table .btn.btn-danger,
+.delete-row-menu .btn-danger {
+  min-width: 74px;
+}
+.issue-form .issue-flow .flow-card {
+  text-align: start;
+}
+.issue-form .flow-pane {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.issue-form .flow-pane:hover {
+  scrollbar-color: #c8cbd9 transparent;
+}
+@media (min-width: 931px) {
+  .big .issue-form-body .basic-fields,
+  .issue-flow > .step-sheet {
+    padding-inline-end: 12px;
+  }
+  .issue-flow > .step-sheet {
+    overflow-y: scroll;
+  }
+  .issue-flow .flow:not(.dependency) .flow-pane {
+    height: 290px;
+  }
+  .issue-flow .flow-label {
+    margin-top: 18px;
+  }
+  .issue-flow .draft-table {
+    margin-top: 24px;
+  }
+}
+@media (max-width: 720px) {
+  .plan-table {
+    scroll-padding-inline-end: 0;
+  }
+}
+.plan-scroll {
+  width: 24px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--muted);
+}
+.plan-scroll:hover {
+  background: white;
+  color: var(--blue);
+}
+.plan-empty {
+  container-type: inline-size;
+}
+.plan-table tr > .blank-row {
+  position: relative;
+  box-shadow: none;
+  padding: 0;
+}
+.plan-table .blank-row span {
+  position: sticky;
+  left: 0;
+  display: block;
+  width: 100cqw;
+}
+.read-only-work {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--secondary);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

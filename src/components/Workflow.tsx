@@ -1,4 +1,6 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { priorIds } from '../domain/graph'
+import { Graph, StateLegend } from './Network'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Issue, Ticket } from '../domain/types'
 import { ticketStatus, who } from '../domain/utils'
 import { app, useData } from '../store'
@@ -12,7 +14,6 @@ import {
   MemberSelect,
   Modal,
   Popover,
-  Status,
   Button,
   Check,
 } from './ui'
@@ -41,7 +42,7 @@ export function Workflow({
   const [space, hold] = useState(false)
   const el = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; left: number; top: number } | undefined>(undefined)
-  function center() {
+  const center = useCallback(() => {
     const box = el.current
     if (!box) return
     const target = box.querySelector<HTMLElement>('[aria-pressed=true]')
@@ -54,16 +55,25 @@ export function Workflow({
       })
     } else
       box.scrollTo({
-        left: (box.scrollWidth - box.clientWidth) / 2,
+        left: issue || full ? (box.scrollWidth - box.clientWidth) / 2 : 0,
         top: (box.scrollHeight - box.clientHeight) / 2,
       })
-  }
+  }, [issue, full])
   useEffect(() => {
     const timer = requestAnimationFrame(center)
     return () => cancelAnimationFrame(timer)
-  }, [zoom, selected, open, tickets.length])
+  }, [zoom, selected, open, tickets.length, center])
   const detail = !!issue
-  const width = 96 + tickets.length * 120 + (tickets.length + 1) * 64
+  const nodes = tickets.map((t) => ({
+    id: t.id,
+    label: t.name || '未命名工单',
+    note: t.owner ? who(w, t.owner) : '无负责人',
+    state: issue ? (t.returnedFrom ? '打回单' : ticketStatus(issue, t)) : '',
+    check: t.check,
+    after: priorIds(tickets, t),
+    flag: t.returnedFrom ? t.returns || 1 : 0,
+    back: tickets.find((k) => k.returnedFrom === t.id && k !== t)?.id,
+  }))
   return (
     <div className={cx('flow', detail && 'flow-detail', full && 'flow-large')}>
       <div className="flow-bar row g4">
@@ -75,14 +85,14 @@ export function Workflow({
         )}
         {detail && (
           <Popover
-            width={210}
+            align="center"
+            width={102}
+            className="step-key"
             content={
-              <div className="wrap">
-                <strong>工单状态</strong>
-                {['未激活', '待启动', '进行中', '已完成'].map((s) => (
-                  <Status key={s} value={s} />
-                ))}
-              </div>
+              <>
+                <div className="secondary">工单状态</div>
+                <StateLegend />
+              </>
             }
           >
             <IconButton label="工单状态说明" small icon={I.Info} />
@@ -106,7 +116,7 @@ export function Workflow({
               small
               onClick={() => scale((z) => Math.max(0.5, z - 0.25))}
             />
-            <button className="text-sm" title="恢复原始大小" onClick={() => scale(1)}>
+            <button className="text-sm" data-tip="恢复原始大小" onClick={() => scale(1)}>
               {Math.round(zoom * 100)}%
             </button>
             <IconButton
@@ -166,41 +176,16 @@ export function Workflow({
             e.currentTarget.classList.remove('panning')
           }}
         >
-          <div
-            className="flow-center"
-            style={{ minWidth: Math.ceil(width * zoom) + 66, minHeight: Math.ceil(zoom * 90) + 72 }}
-          >
-            <div
-              className="flow-steps row"
-              style={{ transform: 'scale(' + zoom + ')', width } as CSSProperties}
-            >
-              <span className="flow-cap">开始</span>
-              {tickets.map((t) => {
-                const state = issue ? ticketStatus(issue, t) : ''
-                return (
-                  <Fragment key={t.id}>
-                    <I.ArrowRight weight="light" color="#959eb6" className="flow-arrow" size={24} />
-                    <button
-                      aria-pressed={selected === t.id}
-                      type="button"
-                      onClick={() => {
-                        onSelect(t.id)
-                        max(false)
-                      }}
-                      className={cx('flow-card', state && 'node-' + state)}
-                      title={[t.name, who(w, t.owner), state].join(' · ')}
-                    >
-                      <span className="ell">{t.name || '未命名工单'}</span>
-                      <small className="ell secondary">{who(w, t.owner)}</small>
-                      {t.check && <span className="flow-audit">审</span>}
-                    </button>
-                  </Fragment>
-                )
-              })}
-              <I.ArrowRight color="#959eb6" weight="light" className="flow-arrow" size={24} />
-              <span className="flow-cap">结束</span>
-            </div>
-          </div>
+          <Graph
+            nodes={nodes}
+            selected={selected}
+            zoom={zoom}
+            card={issue && full ? 152 : 120}
+            onSelect={(id) => {
+              onSelect(id)
+              max(false)
+            }}
+          />
         </div>
       )}
       {large && (

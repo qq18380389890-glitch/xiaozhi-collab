@@ -200,19 +200,6 @@
   min-height: 48px;
   flex: none;
 }
-.discussion {
-  box-shadow: 0 -3px 9px #24375b0a;
-}
-.discussion textarea {
-  flex: 1;
-  min-height: 36px;
-  height: 36px;
-  padding: 6px 12px;
-  max-height: 125px;
-}
-.discussion textarea:focus {
-  height: 60px;
-}
 .watch-line {
   gap: 15px;
 }
@@ -363,9 +350,6 @@
   .discussion .btn {
     min-width: 0;
     padding: 0 8px;
-  }
-  .discussion .btn svg {
-    display: none;
   }
   .detail-flow .flow-bar .btn {
     width: 23px;

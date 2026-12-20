@@ -1,3 +1,6 @@
+import { body } from '../server/validation'
+import { draftTickets, taskValues, byName } from '../src/domain/tasks'
+import { defaultNodes } from '../src/domain/workflow'
 import { peakDailyHours } from '../src/domain/workload'
 import { describe, expect, it } from 'vitest'
 import { applyCommand } from '../src/domain/commands'
@@ -145,10 +148,8 @@ describe('工作项与工单', () => {
       id = 'T101365'
     expect(() => run(w, { type: 'patch', ids: [id], patch: { parent: 'T101364' } })).toThrow('上级')
     const item = find(w, id)
-    item.tickets.slice(0, -1).forEach((t) => {
-      t.finished = day
-    })
-    expect(() => step(w, id, '完成')).toThrow('子任务')
+    expect(item.tickets).toHaveLength(0)
+    expect(() => step(w, id, '完成任务')).toThrow('子任务')
   })
   it('缺陷验证不通过后修复、复测、关闭，关闭后可说明原因重开', () => {
     const id = 'B100339'
@@ -156,7 +157,7 @@ describe('工作项与工单', () => {
     const sent = step(reopened, id, '提交修复')
     expect(find(sent, id).status).toBe('回归验证中')
     const closed = step(sent, id, '验证通过', '通过')
-    expect(find(closed, id)).toMatchObject({ finished: day, resolution: '通过', status: '关闭' })
+    expect(find(closed, id)).toMatchObject({ finished: day, resolution: '修复完成', status: '关闭' })
     expect(find(step(closed, id, '重新打开', '再次出现'), id).finished).toBeUndefined()
   })
   it('反馈支持搁置、恢复与结束', () => {
@@ -304,5 +305,270 @@ describe('排期负荷', () => {
     ]
     expect(peakDailyHours(rows, day, day)).toBe(3)
     expect(peakDailyHours(rows, day, addDays(30, day))).toBe(11)
+  })
+})
+describe('任务关联和依赖图', () => {
+  it('改绑缺陷解除原任务的双向关系，解绑后保留单据', () => {
+    const from = seed(day)
+    const next = run(from, { type: 'bind', id: 'T32931', relation: '关联', ids: ['B100339', 'B100338'] })
+    expect(find(next, 'T101368').linked).not.toContain('B100339')
+    expect(find(next, 'B100339').linked).toEqual(['T32931'])
+    expect(find(next).linked).toEqual(expect.arrayContaining(['B100339', 'B100338']))
+    expect(find(from, 'T101368').linked).toContain('B100339')
+    const unbound = run(next, {
+      type: 'bind',
+      id: 'T32931',
+      relation: '关联',
+      ids: ['B100339'],
+      remove: true,
+    })
+    expect(find(unbound, 'B100339').linked).toEqual([])
+    expect(find(unbound).linked).not.toContain('B100339')
+  })
+  it('拒绝跨层级循环、批量部分写入、删除仍含子项的任务', () => {
+    const w = seed(day)
+    expect(() =>
+      run(w, { type: 'bind', id: 'T101367', ids: ['T101365'], relation: '前置任务' }),
+    ).toThrow('循环')
+    expect(() =>
+      run(w, { type: 'bind', id: 'T101364', ids: ['T32932', 'T101365'], relation: '子任务' }),
+    ).toThrow('上级')
+    expect(find(w, 'T32932').parent).toBe('')
+    expect(() => run(w, { type: 'deleteIssue', id: 'T101365' })).toThrow('子任务')
+  })
+  it('前置任务未完成需要确认启动，当天满足条件可自动启动', () => {
+    const w = seed(day)
+    const id = 'T101364'
+    expect(() => step(w, id, '启动')).toThrow('前置任务')
+    expect(find(run(w, { type: 'advance', id, action: '启动', forceStart: true }), id).status).toBe(
+      '进行中',
+    )
+    expect(
+      find(run(w, { type: 'patch', ids: ['T32932'], patch: { autoStart: true } }), 'T32932').status,
+    ).toBe('进行中')
+  })
+  it('反馈完成需说明，话题解绑和删除仅影响当前演示空间', () => {
+    const w = seed(day),
+      id = 'F10652'
+    expect(() => run(w, { type: 'feedbackStatus', id, status: '已处理' })).toThrow('处理结果')
+    const done = run(w, { type: 'feedbackStatus', id, status: '已处理', result: '已解决' })
+    expect(find(done, id).finished).toBe(day)
+    const tagged = run(done, { type: 'topic', id, channel: '需求评审' })
+    expect(find(tagged, id).topic).toBe('需求评审')
+    expect(find(run(tagged, { type: 'topic', id, channel: '' }), id).topic).toBe('')
+    const after = run(done, { type: 'deleteIssue', id })
+    expect(find(after).linked).not.toContain(id)
+    expect(find(w).linked).toContain(id)
+  })
+})
+describe('任务集', () => {
+  const set = draft({ type: '任务集', tickets: [], planned: 0 })
+  const start = { id: 'start', template: 'a0', name: '拆分', after: [] }
+  const end = { id: 'finish', template: 'a1', owner: 'u6', name: '立绘', after: ['start'] }
+  it('单次提交按稳定标识生成子任务，继承版本和名称前缀，汇总工时并保留前置约束', () => {
+    const { created, workspace: w } = applyCommand(
+      seed(day),
+      { type: 'create', issue: set, children: { prefix: true, rows: [end, start] } },
+      stamp,
+    )
+    const parent = find(w, created)
+    expect(parent.tickets).toHaveLength(0)
+    const kids = w.items.filter((x) => x.parent === created)
+    expect(kids).toHaveLength(2)
+    const latter = kids.find((x) => x.title.endsWith('立绘'))!
+    expect(latter.predecessors).toEqual([kids.find((x) => x.title === '表单交接 · 拆分')!.id])
+    expect(latter.tickets.filter((x) => !x.check)).toHaveLength(1)
+    expect(latter.version).toBe(parent.version)
+    expect(latter.owner).toBe('u6')
+    expect(parent.planned).toBe(40)
+    expect(latter.planned).toBe(latter.tickets.find((t) => !t.check)?.planned)
+    expect(() => step(w, latter.id, '启动')).toThrow('前置')
+    const changed = run(w, {
+      type: 'ticket',
+      id: latter.id,
+      ticket: latter.tickets[0].id,
+      patch: { actual: 2.5 },
+    })
+    expect(find(changed, created).actual).toBe(2.5)
+  })
+  it('保留编排中的责任 PM、优先级和版本覆盖，其他子任务仍随任务集继承', () => {
+    const w = seed(day)
+    const rows = [{ ...start, pm: 'u2', priority: 'P0', version: '' }, end]
+    const request = { rev: 0, command: { type: 'create', issue: set, children: { prefix: true, rows } } }
+    const parsed = body.parse(request)
+    const result = applyCommand(w, parsed.command, stamp)
+    const children = result.workspace.items.filter((item) => item.parent === result.created)
+    expect(children.find((c) => c.title.endsWith('拆分'))).toMatchObject({
+      pm: 'u2',
+      priority: 'P0',
+      version: '',
+    })
+    expect(children.find((c) => c.title.endsWith('立绘'))).toMatchObject({
+      pm: set.pm,
+      priority: set.priority,
+      version: set.version,
+    })
+    rows[0] = { ...start, pm: 'u2', priority: 'P9', version: '' }
+    expect(body.safeParse(request).success).toBe(false)
+  })
+  it('空任务集可启动和完成，反向循环、失效模板与错误成员不产生半条记录', () => {
+    const w = seed(day)
+    const { created, workspace } = applyCommand(
+      w,
+      { type: 'create', issue: set, children: { prefix: false, rows: [] } },
+      stamp,
+    )
+    const done = step(step(workspace, created!, '启动'), created!, '完成任务')
+    expect(find(done, created).status).toBe('已完成')
+    for (const [first, err] of [
+      [{ ...start, after: ['finish'] }, '循环'],
+      [{ ...start, owner: 'bad' }, '离职'],
+      [{ ...start, template: 'a2' }, '任务集'],
+      [{ ...start, template: 'bad' }, '停用'],
+    ] as const) {
+      expect(() =>
+        run(w, {
+          type: 'create',
+          issue: set,
+          children: { prefix: false, rows: [{ ...first, after: [...first.after] }, end] },
+        }),
+      ).toThrow(err)
+    }
+    expect(w.items.some((i) => i.title === set.title)).toBe(false)
+  })
+})
+describe('任务模版发布和表单快照', () => {
+  function setup() {
+    const w = seed(day)
+    const original = byName(w, '标准任务')!
+    const steps = defaultNodes({ ...original, options: ['绘制', '评审'] })
+    steps[0].assign = { source: '引用任务字段', field: 'reviewer', sync: true }
+    steps[1].outputs = [
+      {
+        id: 'review',
+        category: '字段管理',
+        field: { kind: '单行文本', target: '工单' },
+        name: '验收意见',
+        active: true,
+        required: false,
+        description: '',
+        options: [],
+      },
+    ]
+    const command: Command = {
+      type: 'config',
+      value: {
+        ...original,
+        id: '',
+        name: '设计评审',
+        task: {
+          mode: '标准任务',
+          managers: ['u1'],
+          pms: ['u3'],
+          steps,
+          form: [
+            {
+              id: 'reviewer',
+              category: '字段管理',
+              field: { kind: '人员单选', target: '任务', defaultValue: 'u2' },
+              name: '交互设计师',
+              active: true,
+              required: true,
+              description: '',
+              options: [],
+            },
+          ],
+          rules: { startFirst: false, finish: false, syncDates: true },
+        },
+      },
+    }
+    const parsed = body.parse({ rev: w.rev, command })
+    const saved = run(w, parsed.command)
+    const t = byName(saved, '设计评审')!
+    const issue = draft({
+      type: t.name,
+      tickets: draftTickets(t, 'u1', day, addDays(3, day)),
+      fields: taskValues(w, t),
+    })
+    return { saved, t, issue }
+  }
+  it('在手动模式分开启动任务、首个工单以及收尾，允许选填输出，工单输入随任务选人同步', () => {
+    const { saved, t, issue } = setup()
+    expect(t?.options).toEqual(['绘制', '评审'])
+    expect(issue.fields).toEqual({ reviewer: 'u2' })
+    const { workspace: created, created: id } = applyCommand(saved, { type: 'create', issue }, stamp)
+    const i = find(created, id)
+    expect(i.tickets[0].owner).toBe('u2')
+    const w = run(created, { type: 'patch', ids: [i.id], patch: { fields: { reviewer: 'u3' } } })
+    const started = step(w, i.id, '启动')
+    expect(current(find(started, id))?.owner).toBe('u3')
+    expect(current(find(started, id))?.began).toBeUndefined()
+    expect(nextAction(find(started, id))).toBe('开始')
+    expect(() => step(started, i.id, '完成')).toThrow('当前状态')
+    const first = step(started, i.id, '开始')
+    expect(current(find(first, id))?.began).toBe(day)
+    const review = step(first, i.id, '完成')
+    const ticket = i.tickets[1].id
+    const changed = run(review, {
+      type: 'ticket',
+      id: i.id,
+      ticket,
+      patch: { fields: { review: '同意上线' } },
+    })
+    const end = step(changed, i.id, '通过')
+    expect(find(end, id).tickets[1].fields?.review).toBe('同意上线')
+    expect(nextAction(find(end, id))).toBe('完成任务')
+    expect(find(step(end, i.id, '完成任务'), id).status).toBe('已完成')
+    expect(() =>
+      run(end, { type: 'ticket', id: i.id, ticket, patch: { fields: { review: '修改意见' } } }),
+    ).toThrow('不可变更')
+  })
+  it('修改模版不覆盖已创建的表单，禁止重复字段和无管理员配置', () => {
+    const { saved, t, issue } = setup()
+    const { workspace, created: id } = applyCommand(saved, { type: 'create', issue }, stamp)
+    const f = t.task!.form![0]
+    const edit = (form: (typeof f)[], managers = ['u1']) =>
+      run(workspace, { type: 'config', value: { ...t, task: { ...t.task!, form, managers } } })
+    expect(() => edit([f], [])).toThrow('管理员')
+    expect(() => edit([f, { ...f, id: 'duplicate' }])).toThrow('标题重复')
+    const w = edit([{ ...f, name: '设计负责人' }])
+    expect(find(w, id).form?.[0].name).toBe('交互设计师')
+    expect(byName(w, t.name)?.task?.form?.[0].name).toBe('设计负责人')
+    expect(() => run(saved, { type: 'create', issue: { ...issue, fields: {} } })).toThrow('交互设计师')
+  })
+  it('按计划时间判断是否启动，按所有已排期工单更新起止日期', () => {
+    const { saved, t, issue } = setup()
+    const configured = run(saved, {
+      type: 'config',
+      value: { ...t, task: { ...t.task!, rules: { startAt: '19:00', syncDates: true } } },
+    })
+    const { workspace, created: id } = applyCommand(configured, { type: 'create', issue }, stamp)
+    const i = find(workspace, id)
+    expect(i.status).toBe('待启动')
+    const updated = applyCommand(
+      workspace,
+      { type: 'ticket', id: i.id, ticket: i.tickets[0].id, patch: { start: addDays(-1, day) } },
+      day + 'T11:00:00Z',
+    )
+    expect(find(updated.workspace, id)).toMatchObject({ status: '进行中', start: addDays(-1, day) })
+  })
+  it('父任务字段不泄漏到其他模版，允许关闭子任务完成检查', () => {
+    const { saved, t, issue } = setup()
+    const temp = byName(saved, '任务集')!
+    const w = run(saved, {
+      type: 'config',
+      value: { ...temp, task: { mode: '任务集', rules: { blockChildren: false }, form: t.task?.form } },
+    })
+    const { workspace, created: id } = applyCommand(
+      w,
+      {
+        type: 'create',
+        issue: { ...issue, type: '任务集', tickets: [] },
+        children: { prefix: true, rows: [{ id: 'item', template: 'a0', name: '子任务', after: [] }] },
+      },
+      stamp,
+    )
+    expect(workspace.items.find((i) => i.parent === id)?.fields).toEqual({})
+    expect(find(step(step(workspace, id!, '启动'), id!, '完成任务'), id).status).toBe('已完成')
   })
 })

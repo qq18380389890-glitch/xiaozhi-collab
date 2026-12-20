@@ -9,7 +9,23 @@ import {
   type Ticket,
   type Workspace,
 } from '../domain/types'
-import { makeTickets, standardSteps } from '../domain/seed'
+import { CustomField } from '../components/CustomField'
+import { customFields as activeFields, fieldError, initialValues, spec } from '../domain/fields'
+import { includedTickets } from '../domain/graph'
+import { makeTickets } from '../domain/seed'
+import {
+  taskTemplates,
+  taskValues,
+  defaultPM,
+  modeOf,
+  byName,
+  draftTickets,
+  planOf,
+  graphError,
+  childError,
+} from '../domain/tasks'
+import { ChildPlanEditor } from '../components/ChildPlanEditor'
+import { Network } from '../components/Network'
 import { today, addDays, ended, diffDays, range, total } from '../domain/utils'
 import {
   Button,
@@ -17,6 +33,7 @@ import {
   Confirm,
   DateRange,
   Field,
+  Empty,
   IconButton,
   Input,
   MemberSelect,
@@ -43,41 +60,27 @@ function init(w: Workspace, intent: FormIntent, i?: Issue): IssueDraft {
     kind,
     title: '',
     description: '',
-    type: kind === '任务' ? template?.name || '标准任务' : kind === '缺陷' ? 'Bug 单' : '使用反馈',
+    type: kind === '任务' ? (intent.pickType ? '' : template?.name || '标准任务') : '使用反馈',
     priority: 'P2',
-    owner: me,
+    owner: intent.pickType ? '' : me,
     qa: 'u5',
-    pm: 'u4',
+    pm: intent.pickType ? '' : (kind === '任务' && defaultPM(w, template)) || 'u4',
     start,
     end,
     parent,
     version,
     linkedTo,
     planned: kind === '任务' ? 32 : 8,
-    tickets: kind === '任务' ? makeTickets(template?.options || standardSteps, me, start, end) : [],
+    tickets: kind === '任务' && !intent.pickType ? draftTickets(template, me, start, end) : [],
     attachments: [],
-    fields: {},
+    fields:
+      kind === '任务' && !intent.pickType
+        ? taskValues(w, template)
+        : initialValues(activeFields(w, kind)),
     following: false,
   }
-  if (kind === '缺陷') {
-    base.frequency = '必定复现'
-    base.severity = '一般'
-  }
   if (!i) return base
-  const {
-    title,
-    description,
-    type,
-    priority,
-    owner,
-    qa,
-    pm,
-    planned,
-    fields,
-    following,
-    severity,
-    frequency,
-  } = i
+  const { title, description, type, priority, owner, qa, pm, planned, fields, following } = i
   return {
     ...base,
     title,
@@ -90,8 +93,6 @@ function init(w: Workspace, intent: FormIntent, i?: Issue): IssueDraft {
     planned,
     fields,
     following,
-    severity,
-    frequency,
     start: i.start,
     end: i.end,
     version: i.version,
@@ -104,10 +105,12 @@ function init(w: Workspace, intent: FormIntent, i?: Issue): IssueDraft {
 type StepRow = { t: Ticket; deleted?: boolean }
 function Steps({
   steps,
+  art,
   change,
   issue,
   add,
 }: {
+  art: boolean
   steps: StepRow[]
   change: (rows: StepRow[]) => void
   issue?: Issue
@@ -115,7 +118,10 @@ function Steps({
 }) {
   const [editor, open] = useState<Ticket>()
   const editable = !issue || issue.status === '待启动'
-  const active = steps.filter((r) => !r.deleted).map((r) => r.t)
+  const active = includedTickets(
+    steps.map((r) => r.t),
+    steps.filter((r) => r.deleted).map((r) => r.t.id),
+  )
   const shown = editable ? active : issue.tickets
   const isNew = editor && !shown.some((x) => x.id === editor.id)
   const modify = (id: string) => open(shown.find((x) => x.id === id))
@@ -131,7 +137,7 @@ function Steps({
         <table>
           <thead>
             <tr>
-              {['工单名称', '负责人', '计划排期', '计划工时', '操作'].map((h) => (
+              {['工单名称', '负责人', '计划排期', '计划工时', ...(!art ? ['操作'] : [])].map((h) => (
                 <th key={h}>{h}</th>
               ))}
             </tr>
@@ -144,60 +150,62 @@ function Steps({
                     disabled={deleted}
                     className="ell edit-work"
                     onClick={() => modify(t.id)}
-                    title={t.name}
+                    data-tip={t.name}
                   >
                     {t.name}
                   </button>
                 </td>
                 <td>
-                  <Person id={t.owner} size={24} />
+                  {t.owner ? <Person id={t.owner} size={24} /> : <span className="muted">暂未分配</span>}
                 </td>
                 <td>{range(t.start, t.end)}</td>
-                <td>{t.planned} 小时</td>
-                <td>
-                  {editable ? (
-                    <div className="row g4">
-                      {!deleted && (
-                        <>
-                          <IconButton
-                            small
-                            label={'上移 ' + t.name}
-                            icon={I.ArrowUp}
-                            disabled={j === 0}
-                            onClick={() => shift(j, -1)}
-                          />
-                          <IconButton
-                            small
-                            label={'下移 ' + t.name}
-                            icon={I.ArrowDown}
-                            disabled={j === steps.length - 1}
-                            onClick={() => shift(j, 1)}
-                          />
-                        </>
-                      )}
-                      <Button
-                        variant="link"
-                        disabled={!deleted && active.length === 1}
-                        className={deleted ? '' : 'red'}
-                        onClick={() =>
-                          change(steps.map((r, k) => (k === j ? { ...r, deleted: !deleted } : r)))
-                        }
-                      >
-                        {deleted ? '恢复' : '删除'}
+                <td>{t.planned / 8} 人日</td>
+                {!art && (
+                  <td>
+                    {editable ? (
+                      <div className="row g4">
+                        {!deleted && (
+                          <>
+                            <IconButton
+                              small
+                              label={'上移 ' + t.name}
+                              icon={I.ArrowUp}
+                              disabled={j === 0}
+                              onClick={() => shift(j, -1)}
+                            />
+                            <IconButton
+                              small
+                              label={'下移 ' + t.name}
+                              icon={I.ArrowDown}
+                              disabled={j === steps.length - 1}
+                              onClick={() => shift(j, 1)}
+                            />
+                          </>
+                        )}
+                        <Button
+                          variant="link"
+                          disabled={!deleted && active.length === 1}
+                          className={deleted ? '' : 'red'}
+                          onClick={() =>
+                            change(steps.map((r, k) => (k === j ? { ...r, deleted: !deleted } : r)))
+                          }
+                        >
+                          {deleted ? '恢复' : '删除'}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button variant="link" onClick={() => modify(t.id)}>
+                        编辑
                       </Button>
-                    </div>
-                  ) : (
-                    <Button variant="link" onClick={() => modify(t.id)}>
-                      编辑
-                    </Button>
-                  )}
-                </td>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {editable ? (
+      {art ? null : editable ? (
         <Button
           variant="link"
           icon={I.PlusCircle}
@@ -233,7 +241,25 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
   const w = useData(),
     pending = useApp((s) => s.pending)
   const original = w.items.find((i) => i.id === intent.edit)
-  const [draft, setDraft] = useState(() => init(w, intent, original))
+  const [draft, setDraft] = useState(() => {
+    const source = intent.copy ? w.items.find((i) => i.id === intent.copy) : undefined
+    const data = init(w, intent, original ?? source)
+    if (!source) return data
+    return {
+      ...data,
+      title: (source.title + ' · 副本').slice(0, 120),
+      reason: '以此新建',
+      attachments: [],
+      tickets: data.tickets.map((t) => ({
+        ...t,
+        output: undefined,
+        fields: undefined,
+        finished: undefined,
+        began: undefined,
+        actual: 0,
+      })),
+    }
+  })
   const [steps, setSteps] = useState<StepRow[]>(() => draft.tickets.map((t) => ({ t })))
   const [dirty, setDirty] = useState(false),
     [confirm, cancel] = useState(false),
@@ -244,11 +270,39 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
     body = useRef<HTMLDivElement>(null)
   const kind = draft.kind,
     task = kind === '任务',
-    bug = kind === '缺陷',
     editing = !!original
   const templateChanges = !original || original.status === '待启动'
-  const templates = w.configs.filter((x) => x.category === '任务模版管理' && x.active)
-  const customFields = w.configs.filter((x) => x.category === '字段管理' && x.active)
+  const templates = taskTemplates(w)
+  const template = byName(w, draft.type)
+  const mode = original?.type === draft.type && original.mode ? original.mode : modeOf(template)
+  const grouped =
+    task && mode === '任务集' && (!original || !original.tickets.length || draft.type !== original.type)
+  const [children, plan] = useState(() => planOf(w, template))
+  const linked = w.items.filter((x) => original && x.parent === original.id)
+  const recent = Array.from(
+    new Set(
+      w.items
+        .filter((x) => x.kind === '任务' && x.creator === me && templates.some((t) => t.name === x.type))
+        .map((x) => x.type),
+    ),
+  ).slice(0, 5)
+  const taskTypes = [
+    ...recent.map((name) => ({ label: name, value: name, section: '最近' })),
+    ...[...new Set([...templates.map((t) => t.name), draft.type].filter(Boolean))].map((name) => ({
+      label: name,
+      value: name,
+      section: '全部',
+    })),
+  ]
+  const customFields = activeFields(
+    w,
+    kind,
+    undefined,
+    original && original.type === draft.type ? original.form : template?.task?.form,
+  )
+  const [showOptional, openOptional] = useState(false)
+  const isOptional = (f: (typeof customFields)[number]) =>
+    !f.required && spec(f).visible === false && !draft.fields?.[f.id]
   const reason = draft.version !== (original?.version || '') && (editing || !!draft.version)
   function patch(v: Partial<IssueDraft>) {
     setDirty(true)
@@ -275,12 +329,26 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
       steps.map((r) => {
         if (r.deleted) return r
         const period = ts[index++]
-        return { t: { ...r.t, start: period.start, end: period.end } }
+        return {
+          t: {
+            ...r.t,
+            start: mode === '美术资产任务' ? (r.t.check ? end : start) : period.start,
+            end: mode === '美术资产任务' ? end : period.end,
+          },
+        }
       }),
     )
   }
   function check() {
     const e: Record<string, string> = {}
+    if (!draft.type) e.type = '请选择任务类型'
+    if (task && !draft.pm) e.pm = '请选择责任PM'
+    if (grouped && !editing) {
+      const err =
+        graphError(children.rows) ||
+        children.rows.map((r) => childError(w, r, true, draft.fields)).find(Boolean)
+      if (err) e.children = err
+    }
     if (!draft.title.trim()) e.title = '请填写' + kind + '名称'
     if (!draft.owner) e.owner = '请选择负责人'
     if (!draft.start || !draft.end || draft.end < draft.start || diffDays(draft.end, draft.start) > 730)
@@ -293,15 +361,18 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
     if (reason && !draft.reason?.trim())
       e.reason = '请说明' + (editing ? '版本变更' : '加入版本') + '原因'
     if (!draft.description.trim()) e.description = '请填写' + kind + '描述'
-    if (task)
-      for (const f of customFields)
-        if (f.required && !draft.fields?.[f.id]?.trim()) e[f.id] = '请填写' + f.name
+    for (const f of customFields) {
+      const err = fieldError(w, f, draft.fields?.[f.id])
+      if (err) e[f.id] = err
+    }
     flag(e)
     if (Object.keys(e).length) {
       requestAnimationFrame(() => {
         const field = body.current?.querySelector<HTMLElement>('.invalid')
         field?.scrollIntoView({ block: 'center' })
-        field?.querySelector<HTMLElement>('input,select,textarea')?.focus({ preventScroll: true })
+        field
+          ?.querySelector<HTMLElement>('input,[role=combobox],textarea')
+          ?.focus({ preventScroll: true })
       })
       return false
     }
@@ -309,11 +380,21 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
   }
   async function save() {
     if (!check() || files.progress || pending) return
-    const tickets = steps.filter((s) => !s.deleted).map((s) => s.t)
+    const tickets = includedTickets(
+      steps.map((r) => r.t),
+      steps.filter((r) => r.deleted).map((r) => r.t.id),
+    )
     const value: IssueDraft = {
       ...draft,
       tickets,
-      planned: task ? total(tickets, 'planned') : draft.planned,
+      planned:
+        task && mode === '美术资产任务'
+          ? tickets.find((t) => !t.check)?.planned || 0
+          : grouped && editing
+            ? draft.planned
+            : task
+              ? total(tickets, 'planned')
+              : draft.planned,
       title: draft.title.trim(),
       description: draft.description.trim(),
       attachments: files.files,
@@ -340,7 +421,10 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
       )
         return
     } else {
-      const result = await app().send({ type: 'create', issue: value }, kind + '已创建')
+      const result = await app().send(
+        { type: 'create', issue: value, children: grouped ? children : undefined },
+        kind + '已创建',
+      )
       if (!result?.created) return
       id = result.created
     }
@@ -376,7 +460,17 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
           <Button onClick={close} disabled={pending}>
             取消
           </Button>
-          <Button variant="primary" disabled={!!files.progress} busy={pending} onClick={save}>
+          <Button
+            variant="primary"
+            disabled={
+              !!files.progress ||
+              !draft.type ||
+              (!!intent.pickType &&
+                (!draft.owner || !draft.pm || !draft.title.trim() || !draft.description.trim()))
+            }
+            busy={pending}
+            onClick={save}
+          >
             {editing ? '保存' : '确定'}
           </Button>
         </>
@@ -394,29 +488,26 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
       >
         <div className="basic-fields">
           {task && <h4 className="section-label">基础信息</h4>}
-          <Field label={kind + '类型'} required>
+          <Field label={kind + '类型'} required error={errors.type}>
             <Select
               label={kind + '类型'}
               disabled={!templateChanges && task}
               value={draft.type}
-              options={
-                task
-                  ? [...new Set([...templates.map((t) => t.name), draft.type])]
-                  : bug
-                    ? ['Bug 单', '体验问题', '兼容性问题', '性能问题']
-                    : ['使用反馈', '优化建议', '异常反馈']
-              }
+              options={task ? taskTypes : ['使用反馈', '优化建议', '异常反馈']}
               onChange={(type) => {
-                patch({ type })
-                if (task)
+                if (!task) patch({ type })
+                if (task) {
+                  const t = byName(w, type)
+                  const pm =
+                    draft.pm && draft.pm !== defaultPM(w, template) ? draft.pm : defaultPM(w, t) || ''
+                  patch({ type, pm, fields: taskValues(w, t, draft.fields) })
                   setSteps(
-                    makeTickets(
-                      templates.find((t) => t.name === type)?.options || standardSteps,
-                      draft.owner,
-                      draft.start,
-                      draft.end,
-                    ).map((t) => ({ t })),
+                    draftTickets(t, draft.owner, draft.start || today(), draft.end || today()).map(
+                      (t) => ({ t }),
+                    ),
                   )
+                  plan(planOf(w, t))
+                }
               }}
             />
           </Field>
@@ -431,26 +522,25 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
               onChange={(e) => patch({ title: e.target.value })}
             />
           </Field>
-          <Field label={bug ? '缺陷处理负责人' : '负责人'} required error={errors.owner}>
+          <Field label="负责人" required error={errors.owner}>
             <MemberSelect
               value={draft.owner}
               onChange={(owner) => {
                 if (templateChanges)
                   setSteps(
-                    steps.map((r) => (r.t.owner === draft.owner ? { ...r, t: { ...r.t, owner } } : r)),
+                    steps.map((r) =>
+                      r.t.owner === draft.owner && r.t.assign?.source !== '指定成员'
+                        ? { ...r, t: { ...r.t, owner } }
+                        : r,
+                    ),
                   )
                 patch({ owner })
               }}
             />
           </Field>
           {task && (
-            <Field label="责任PM" required>
+            <Field label="责任PM" required error={errors.pm}>
               <MemberSelect label="责任PM" value={draft.pm} onChange={(pm) => patch({ pm })} />
-            </Field>
-          )}
-          {bug && (
-            <Field label="回归验证负责人 / 跟进QA" required>
-              <MemberSelect label="回归验证负责人" value={draft.qa} onChange={(qa) => patch({ qa })} />
             </Field>
           )}
           <div className="row g12">
@@ -462,26 +552,6 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
                 options={priorities}
               />
             </Field>
-            {bug && (
-              <>
-                <Field className="grow" label="严重程度">
-                  <Select
-                    label="严重程度"
-                    options={['致命', '严重', '一般', '轻微']}
-                    value={draft.severity || '一般'}
-                    onChange={(severity) => patch({ severity })}
-                  />
-                </Field>
-                <Field className="grow" label="复现概率">
-                  <Select
-                    label="复现概率"
-                    options={['必定复现', '经常出现', '偶现', '无法复现']}
-                    value={draft.frequency || '偶现'}
-                    onChange={(frequency) => patch({ frequency })}
-                  />
-                </Field>
-              </>
-            )}
           </div>
           <Field label="计划排期" required error={errors.start}>
             <DateRange start={draft.start} end={draft.end} set={moveSteps} />
@@ -526,7 +596,11 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
               label="版本变更原因"
               required
               error={errors.reason}
-              hint={<I.Info className="muted" />}
+              hint={
+                <button data-tip="加入或移出版本需要填写原因。版本锁定或已完成时，请先确认可变更范围。">
+                  <I.Info className="muted" />
+                </button>
+              }
             >
               <Input
                 aria-label="版本变更原因"
@@ -541,30 +615,26 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
             <Editor
               value={draft.description}
               label={desc}
-              attach={() => picker.current?.click()}
+              attach={picker}
               set={(description) => patch({ description })}
-              placeholder={bug ? '请填写复现步骤、实际表现和预期结果' : '请输入'}
+              placeholder="请输入"
             />
           </Field>
-          {task &&
-            customFields.map((f) => (
-              <Field key={f.id} label={f.name} required={f.required} error={errors[f.id]}>
-                {f.options.length ? (
-                  <Select
-                    label={f.name}
-                    options={[{ value: '', label: '请选择' }, ...f.options]}
-                    value={draft.fields?.[f.id] || ''}
-                    onChange={(val) => patch({ fields: { ...draft.fields, [f.id]: val } })}
-                  />
-                ) : (
-                  <Input
-                    aria-label={f.name}
-                    maxLength={260}
-                    value={draft.fields?.[f.id] || ''}
-                    onChange={(e) => patch({ fields: { ...draft.fields, [f.id]: e.target.value } })}
-                  />
-                )}
-              </Field>
+          {!showOptional && customFields.some(isOptional) && (
+            <Button variant="link" icon={I.Plus} onClick={() => openOptional(true)}>
+              更多自定义字段
+            </Button>
+          )}
+          {customFields
+            .filter((f) => showOptional || !isOptional(f))
+            .map((f) => (
+              <CustomField
+                key={f.id}
+                field={f}
+                value={draft.fields?.[f.id] || ''}
+                error={errors[f.id]}
+                set={(value) => patch({ fields: { ...draft.fields, [f.id]: value } })}
+              />
             ))}
           <Field label="附件">
             <Uploader draft={files} picker={picker} onDirty={() => setDirty(true)} />
@@ -575,22 +645,64 @@ export default function IssueForm({ intent }: { intent: FormIntent }) {
         </div>
         {task && (
           <div className="issue-flow">
-            <div className="step-sheet">
-              <h4 className="section-label">任务详情</h4>
-              <div className="flow-label">工作流程</div>
-              <Steps
-                steps={steps}
-                issue={original}
-                change={(rows) => {
-                  setSteps(rows)
-                  setDirty(true)
-                }}
-                add={() => ({
-                  ...makeTickets([''], draft.owner, draft.start || today(), draft.end || today())[0],
-                  id: 'W' + crypto.randomUUID(),
-                })}
-              />
-            </div>
+            {!draft.type ? (
+              <Empty title="请在左侧选择任务类型" />
+            ) : grouped ? (
+              <div className="step-sheet col g16">
+                <h4 className="section-label">子任务详情</h4>
+                {editing ? (
+                  <>
+                    {linked.length ? (
+                      <Network
+                        childrenIssues={linked}
+                        onSelect={(id) => app().notify('请在任务集详情中查看子任务 ' + id, 'info')}
+                      />
+                    ) : (
+                      <span className="muted">该任务集暂无子任务</span>
+                    )}
+                    <span className="secondary">
+                      请在任务集详情的「子任务」中添加、绑定或调整子任务。
+                    </span>
+                  </>
+                ) : (
+                  <ChildPlanEditor
+                    value={children}
+                    set={(value) => {
+                      plan(value)
+                      setDirty(true)
+                      flag({})
+                    }}
+                    creating
+                    owner={draft.owner}
+                    pm={draft.pm}
+                    fields={draft.fields}
+                  />
+                )}
+                {errors.children && (
+                  <small role="alert" className="red">
+                    {errors.children}
+                  </small>
+                )}
+              </div>
+            ) : (
+              <div className="step-sheet">
+                <h4 className="section-label">任务详情</h4>
+                <div className="flow-label">工作流程</div>
+                <Steps
+                  art={mode === '美术资产任务'}
+                  steps={steps}
+                  issue={original}
+                  change={(rows) => {
+                    setSteps(rows)
+                    setDirty(true)
+                  }}
+                  add={() => ({
+                    ...makeTickets([''], draft.owner, draft.start || today(), draft.end || today())[0],
+                    id: 'W' + crypto.randomUUID(),
+                  })}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

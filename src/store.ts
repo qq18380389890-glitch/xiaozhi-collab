@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Area, Workspace, Command, Issue, Kind, Ticket, Result } from './domain/types'
 import { areas } from './domain/types'
 import { request, ApiError } from './services/api'
+import { fileRefs } from './domain/attachments'
 import { clearFiles } from './services/files'
 
 export const slugs = ['workbench', 'pipelines', 'tasks', 'bugs', 'versions', 'schedule', 'settings']
@@ -23,7 +24,9 @@ export type FormIntent = {
   version?: string
   linkedTo?: string
   edit?: string
+  copy?: string
   template?: string
+  pickType?: boolean
 }
 export type Route = { area: Area; id?: string; v?: string; sub?: string; work?: string }
 function readRoute(): Route {
@@ -60,7 +63,12 @@ type Store = {
   collapsed: boolean
   mobileSide: boolean
   compact: boolean
-  action?: { id: string; mode: 'advance' | 'reject' | 'remind' | 'reopen' | 'pause'; output?: string }
+  action?: {
+    ticket?: string
+    id: string
+    mode: 'advance' | 'reject' | 'remind' | 'reopen' | 'pause'
+    output?: string
+  }
   go: (area: Area, opts?: Omit<Route, 'area'>) => void
   detail: (id?: string, ticket?: string) => void
   show: (p?: Panel) => void
@@ -123,10 +131,11 @@ export const useApp = create<Store>((set, get) => ({
       if (command.type === 'reset') {
         get().go('工作台')
         set({ opened: [], form: undefined, action: undefined, compact: false, collapsed: false })
-        void clearFiles(previous.items.flatMap((item) => item.attachments.map((a) => a.id))).catch(() =>
-          get().notify('演示数据已重置，请在浏览器设置中清除残留附件', 'info'),
-        )
       }
+      const nextFiles = fileRefs(result.workspace)
+      void clearFiles([...fileRefs(previous)].filter((id) => !nextFiles.has(id))).catch(() =>
+        get().notify('已保存，请在浏览器设置中清除残留附件', 'info'),
+      )
       return result
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) set({ conflict: true })

@@ -1,9 +1,13 @@
-import { useState, Fragment, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { EditableCell } from './EditableCell'
+import { customFields } from '../domain/fields'
 import { Grid, type Column } from './Grid'
+import { defectStage } from '../domain/defects'
 import { Check, Empty, HoursCell, IconButton, IssueAction, Person, PriorityTag, Status, cx } from './ui'
 import { app, openItem, useData } from '../store'
 import type { Issue, Ticket, Kind } from '../domain/types'
-import { current, dateStr, range, ticketStatus, verName, who } from '../domain/utils'
+import { ready, runnable } from '../domain/graph'
+import { current, dateStr, late, today, range, ticketStatus, verName, who } from '../domain/utils'
 import * as I from '../icons'
 export function ItemLink({
   issue,
@@ -18,7 +22,7 @@ export function ItemLink({
     <button
       type="button"
       className="table-link ell"
-      title={ticket?.name || issue.title}
+      data-tip={ticket?.name || issue.title}
       onClick={() => openItem(issue, ticket)}
     >
       {children ?? ticket?.name ?? issue.title}
@@ -31,8 +35,11 @@ type Props = {
   items: Issue[]
   kind: Kind
   home?: boolean
+  singleHome?: boolean
   work?: boolean
   hidden?: string[]
+  headers?: string[]
+  allowed?: Set<string>
   selection?: Selection
   empty?: ReactNode
   expanded?: boolean
@@ -68,17 +75,23 @@ export function Issues({
   items,
   kind,
   home = false,
+  singleHome = false,
   selection,
   work = false,
   hidden = [],
+  headers,
+  allowed,
   empty,
   expanded = false,
   compact = false,
 }: Props) {
   const w = useData()
-  const [offset, setOffset] = useState<string[]>([])
+  const [offset, setOffset] = useState<string[]>(() =>
+    home && kind === '任务' && items[0] ? [items[0].id] : [],
+  )
   const [parents, setParents] = useState<string[]>([])
-  const open = (id: string) => expanded !== offset.includes(id)
+  const open = (id: string) => offset.includes(id)
+  const closed = (id: string) => expanded === parents.includes(id)
   const rows: Row[] = []
   const tasks = kind === '任务',
     bugs = kind === '缺陷',
@@ -95,8 +108,10 @@ export function Issues({
   const fill = (i: Issue, level = 0) => {
     if (!work) rows.push({ i, level })
     if ((work || (!home && open(i.id))) && tasks)
-      i.tickets.forEach((t) => rows.push({ i, t, level: work ? 0 : level + 1 }))
-    if (hasKids(i) && !parents.includes(i.id))
+      i.tickets
+        .filter((t) => !work || !allowed || allowed.has(i.id + ':' + t.id))
+        .forEach((t) => rows.push({ i, t, level: work ? 0 : level + 1 }))
+    if (hasKids(i) && !closed(i.id))
       items.filter((x) => x.parent === i.id).forEach((x) => fill(x, level + 1))
   }
   items.filter((i) => !tasks || home || !i.parent || !ids.includes(i.parent)).forEach((i) => fill(i))
@@ -107,26 +122,43 @@ export function Issues({
     render: (row: Row) => ReactNode,
   ): Column<Row> => ({ key, label, size, render, hide: hidden.includes(label) })
   const columns: Column<Row>[] = []
-  if (multiple)
-    columns.push({
-      key: 'select',
-      size: 38,
-      label: (
-        <Check
-          checked={all}
-          mixed={some && !all}
-          label="选择全部"
-          onChange={(on) => selection.set(on ? ids : [])}
-        />
-      ),
-      render: ({ i, t }) =>
-        !t || (work && current(i)?.id === t.id) ? (
-          <Check label={'选择 ' + i.id} checked={selected.includes(i.id)} onChange={() => toggle(i)} />
-        ) : null,
-      frozen: 'start',
-    })
+  const selectable = (value: string, issue?: Issue) =>
+    multiple ? (
+      <div className={cx('id-slot', some && 'with-check')}>
+        <span>{value}</span>
+        {issue ? (
+          <Check
+            label={'选择 ' + issue.id}
+            checked={selected.includes(issue.id)}
+            onChange={() => toggle(issue)}
+          />
+        ) : (
+          <Check
+            checked={all}
+            mixed={some && !all}
+            label="选择全部"
+            onChange={(on) => selection.set(on ? ids : [])}
+          />
+        )}
+      </div>
+    ) : (
+      value
+    )
   columns.push({
-    ...col('id', '编号', home ? (tasks ? 140 : 102) : 86, ({ i, t }) => t?.id || i.id),
+    key: 'id',
+    label: selectable('编号'),
+    size: home
+      ? tasks
+        ? 140
+        : 102
+      : work
+        ? 140
+        : bugs
+          ? 98
+          : items.some((i) => i.id.length > 7)
+            ? 94
+            : 86,
+    render: ({ i, t }) => t?.id || selectable(i.id, i),
     frozen: compact ? undefined : 'start',
   })
   function title({ i, t, level }: Row) {
@@ -135,17 +167,18 @@ export function Issues({
       <div className="name-cell row g4" style={{ paddingLeft: level * 18 }}>
         {kids && !t ? (
           <IconButton
-            label={parents.includes(i.id) ? '展开子任务' : '收起子任务'}
-            icon={parents.includes(i.id) ? I.CaretRight : I.CaretDown}
+            label={closed(i.id) ? '展开子任务' : '收起子任务'}
+            icon={closed(i.id) ? I.CaretRight : I.CaretDown}
             size={13}
             onClick={() =>
               setParents((a) => (a.includes(i.id) ? a.filter((id) => id !== i.id) : [...a, i.id]))
             }
           />
         ) : null}
-        {(tasks || pipeline) && !t && home && current(i) ? (
+        {tasks && !singleHome && !t && home && current(i) ? (
           <IconButton
-            label={offset.includes(i.id) ? '收起当前工单' : '展开当前工单'}
+            label={(offset.includes(i.id) ? '收起当前工单 ' : '展开当前工单 ') + i.id}
+            aria-expanded={offset.includes(i.id)}
             icon={offset.includes(i.id) ? I.CaretDown : I.CaretRight}
             size={13}
             onClick={() =>
@@ -153,7 +186,20 @@ export function Issues({
             }
           />
         ) : null}
-        <ItemLink issue={i} ticket={t} />
+        {(singleHome || (work && expanded)) && tasks && t ? (
+          <div className="row split-name">
+            <ItemLink issue={i} />
+            <I.CaretRight size={13} />
+            <ItemLink issue={i} ticket={t} />
+          </div>
+        ) : (
+          <ItemLink issue={i} ticket={t} />
+        )}
+        {(singleHome || work) && tasks && (t ? t.end < (t.finished || today()) : late(i)) && (
+          <span className="push">
+            <Status value="逾期" />
+          </span>
+        )}
         {kids && !t && (
           <small className="muted push">
             {items.filter((x) => x.parent === i.id && x.status === '已完成').length}/
@@ -168,31 +214,36 @@ export function Issues({
     : kind === '反馈'
       ? '反馈名称'
       : pipeline
-        ? '管线实例名称'
-        : work
-          ? '工单名称'
-          : '名称'
+        ? home
+          ? '名称'
+          : '管线实例名称'
+        : '名称'
   columns.push({
-    ...col('name', titleLabel, bugs ? 350 : home ? 290 : 278, title),
+    ...col(
+      'name',
+      titleLabel,
+      bugs ? (home ? 385 : 350) : home ? (singleHome && tasks ? 345 : 290) : work ? 345 : 305,
+      title,
+    ),
     flex: true,
     frozen: (home && !tasks) || compact ? undefined : 'start',
   })
-  const status = col('status', '状态', bugs ? 107 : 94, ({ i, t }) =>
+  const status = col('status', '状态', bugs ? 107 : home ? 94 : 86, ({ i, t }) =>
     bugs && home ? (
       i.status
     ) : (
       <Status value={t ? ticketStatus(i, t) : i.status} pill={kind === '反馈'} />
     ),
   )
-  const owner = col('owner', '负责人', 128, ({ i, t }) =>
+  const owner = col('owner', '负责人', home && tasks ? 104 : tasks ? 120 : 128, ({ i, t }) =>
     home && tasks ? who(w, t?.owner || i.owner) : <Person id={t?.owner || i.owner} />,
   )
   const priority = col('priority', '优先级', 82, ({ i }) => <PriorityTag value={i.priority} />)
-  const version = col('version', '所属版本', 166, ({ i }) =>
+  const version = col('version', '所属版本', home ? 146 : 220, ({ i }) =>
     i.version ? (
       <button
         className="ell"
-        title={verName(w, i.version)}
+        data-tip={verName(w, i.version)}
         onClick={() => app().go('版本', { v: i.version })}
       >
         {verName(w, i.version)}
@@ -203,7 +254,7 @@ export function Issues({
   )
   const act: Column<Row> = {
     ...col('action', '操作', 92, ({ i, t }) =>
-      !t || current(i)?.id === t.id ? <IssueAction issue={i} /> : null,
+      !t || ready(i, t) ? <IssueAction issue={i} ticket={t?.id} /> : null,
     ),
     frozen: 'end',
   }
@@ -218,12 +269,29 @@ export function Issues({
     )
   })
   const res = col('result', '处理结果', 105, ({ i }) => i.resolution || '—')
-  if (tasks || pipeline) {
+  if (pipeline && home) {
+    columns.push(
+      { ...status, size: 83 },
+      { ...priority, size: 77 },
+      col('plan', '计划排期', 222, ({ i }) => (i.unscheduled ? '未排期' : range(i.start, i.end))),
+      col('run', '实际运行', 222, ({ i }) => range(i.began, i.finished)),
+    )
+  } else if (singleHome && kind === '反馈') {
+    columns.push(
+      { ...owner, size: 142 },
+      col('desc', '反馈描述', 292, ({ i }) => <span data-tip={i.description}>{i.description}</span>),
+      status,
+      priority,
+      { ...res, size: 240 },
+      col('source', '来源', 248, rel.render),
+    )
+  } else if (tasks || pipeline) {
     if (work) columns.push(col('task', '所属任务', 208, ({ i }) => <ItemLink issue={i} />))
-    columns.push(owner, status)
+    if (!home || !singleHome || !tasks) columns.push(owner)
+    columns.push(home ? { ...status, size: 84 } : status)
     if ((!home && !work) || pipeline)
       columns.push(
-        col('node', pipeline ? '当前阶段' : '当前工单', 198, ({ i, t }) => {
+        col('node', pipeline ? '当前阶段' : '当前工单', 220, ({ i, t }) => {
           const active = current(i)
           return t || !i.tickets.length ? (
             '—'
@@ -247,7 +315,9 @@ export function Issues({
       )
     if (!home) columns.push(priority, version)
     columns.push(
-      col('plan', '计划排期', 222, ({ i, t }) => range((t || i).start, (t || i).end)),
+      col('plan', '计划排期', 222, ({ i, t }) =>
+        (t || i).unscheduled ? '未排期' : range((t || i).start, (t || i).end),
+      ),
       col('run', '实际运行', 218, ({ i, t }) => (
         <span className={!(t || i).began ? 'muted' : ''}>
           {range((t || i).began, (t || i).finished)}
@@ -259,10 +329,22 @@ export function Issues({
         col(
           key,
           key === 'planned' ? '计划工时' : '实际工时',
-          home ? (key === 'planned' ? 190 : 145) : 112,
+          home
+            ? singleHome
+              ? key === 'planned'
+                ? 214
+                : 180
+              : 164
+            : work
+              ? key === 'planned'
+                ? 126
+                : 190
+              : 112,
           ({ i, t }) => (
             <HoursCell
               value={(t || i)[key]}
+              placeholder={home ? '暂未填写' : undefined}
+              label={(key === 'planned' ? '计划工时' : '实际工时') + ' ' + (t?.id || i.id)}
               onSave={async (n) =>
                 !!(await app().send(
                   t
@@ -280,12 +362,7 @@ export function Issues({
   } else if (bugs) {
     if (!home) columns.push(col('type', '缺陷类型', 95, ({ i }) => i.type))
     columns.push(status)
-    if (!home)
-      columns.push(
-        col('stage', '当前节点', 108, ({ i }) =>
-          i.status === '回归验证中' ? '回归验证' : i.status === '关闭' ? '已结束' : '缺陷处理',
-        ),
-      )
+    if (!home) columns.push(col('stage', '当前节点', 108, ({ i }) => defectStage(i)))
     columns.push(
       res,
       col('bugOwner', home ? '缺陷处理负责人' : '缺陷处理人', 142, ({ i }) => <Person id={i.owner} />),
@@ -305,7 +382,7 @@ export function Issues({
     if (!home) columns.push({ ...act, size: 112 })
   } else {
     columns.push(
-      col('desc', '反馈描述', 200, ({ i }) => <span title={i.description}>{i.description}</span>),
+      col('desc', '反馈描述', 200, ({ i }) => <span data-tip={i.description}>{i.description}</span>),
       status,
       owner,
       priority,
@@ -315,11 +392,51 @@ export function Issues({
       col('created', '提交时间', 128, ({ i }) => dateStr(i.created)),
     )
   }
+  if (headers) {
+    const append = (key: string, label: string, width: number, render: Column<Row>['render']) => {
+      if ((key.startsWith('field_') || !columns.some((c) => c.label === label)) && headers.includes(key))
+        columns.push(col(key, label, width, render))
+    }
+    append('任务类型', '任务类型', 148, ({ i }) => i.type)
+    append('创建人', '创建人', 135, ({ i }) => <Person id={i.creator} />)
+    append('创建时间', '创建时间', 136, ({ i }) => dateStr(i.created))
+    append('描述', '描述', 260, ({ i }) => <span data-tip={i.description}>{i.description}</span>)
+    append('关注人', '关注人', 126, ({ i }) => (i.following ? <Person id="u1" /> : '—'))
+    append('责任PM', '责任PM', 130, ({ i }) => <Person id={i.pm} />)
+    append('跟进QA', '跟进QA', 130, ({ i }) => <Person id={i.qa} />)
+    append('关联任务', '关联任务', 204, rel.render)
+    append('计划排期', '计划排期', 222, ({ i }) => (i.unscheduled ? '未排期' : range(i.start, i.end)))
+    append('实际运行', '实际运行', 222, ({ i }) => range(i.began, i.finished))
+    for (const f of customFields(w, work ? '工单' : kind)) {
+      append('field_' + f.id, f.name, 184, () => '')
+    }
+    const fixed = columns.filter((c) => c.key === 'select' || c.key === 'id' || c.key === 'name')
+    const middle = headers
+      .map((h) => columns.find((c) => c.label === h || c.key === h))
+      .filter((c): c is Column<Row> => !!c && !fixed.includes(c) && c.key !== 'action')
+    columns.splice(
+      0,
+      columns.length,
+      ...fixed,
+      ...new Set(middle),
+      ...columns.filter((c) => c.key === 'action'),
+    )
+    for (const c of columns) {
+      if (c.key === 'id' || c.key === 'action' || typeof c.label !== 'string') continue
+      const render = c.render,
+        title = c.label
+      c.render = (r) => (
+        <EditableCell row={r} column={c.key} title={title}>
+          {c.key === 'planned' || c.key === 'actual' ? (r.t || r.i)[c.key] || '' : render(r)}
+        </EditableCell>
+      )
+    }
+  }
   const drawn =
-    home && (tasks || pipeline)
+    home && tasks
       ? rows.flatMap((r) => {
-          const t = current(r.i)
-          return offset.includes(r.i.id) && t ? [r, { ...r, t, level: 1 }] : [r]
+          if (!singleHome && !offset.includes(r.i.id)) return [r]
+          return [r, ...runnable(r.i).map((t) => ({ ...r, t, level: singleHome ? 0 : 1 }))]
         })
       : rows
   return (
@@ -336,7 +453,7 @@ export function Issues({
         rowKey={({ i, t }) => i.id + (t?.id || '')}
         empty={empty}
         onRow={({ i, t }) => openItem(i, t)}
-        rowClass={({ i, t }) => cx(t && 'ticket-row', selected.includes(i.id) && 'selected')}
+        rowClass={({ i, t }) => cx(t && !work && 'ticket-row', selected.includes(i.id) && 'selected')}
       />
       <div className="mobile-issues">
         {multiple && items.length > 0 && (
@@ -349,9 +466,13 @@ export function Issues({
             全选
           </Check>
         )}
-        {drawn.map(({ i, t }) => (
-          <Fragment key={i.id + t?.id}>
-            <div className={cx('mobile-issue', selected.includes(i.id) && 'selected')}>
+        {rows.map(({ i, t }) => {
+          const active = home && tasks && i.status === '进行中' ? runnable(i) : []
+          return (
+            <div
+              key={i.id + (t?.id ?? '')}
+              className={cx('mobile-issue', selected.includes(i.id) && 'selected')}
+            >
               <div className="row">
                 {multiple && (!t || work) && (
                   <Check
@@ -371,11 +492,19 @@ export function Issues({
                 <Person id={t?.owner || i.owner} size={21} />
                 <small className="secondary">{(t || i).end.slice(5).replace('-', '/')} 截止</small>
                 <span className="push" />
-                {!t || current(i)?.id === t.id ? <IssueAction issue={i} /> : null}
+                {!active.length && (!t || ready(i, t)) ? <IssueAction issue={i} ticket={t?.id} /> : null}
               </div>
+              {active.map((ticket) => (
+                <div className="mobile-ticket row g4" key={ticket.id}>
+                  <I.ArrowElbowDownRight size={14} />
+                  <ItemLink issue={i} ticket={ticket} />
+                  <small className="muted push">{who(w, ticket.owner)}</small>
+                  <IssueAction issue={i} ticket={ticket.id} />
+                </div>
+              ))}
             </div>
-          </Fragment>
-        ))}
+          )
+        })}
         {!drawn.length && (empty ?? <Empty />)}
       </div>
     </>

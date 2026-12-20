@@ -1,4 +1,5 @@
 import type { Command, Result } from '../domain/types'
+import { projectMinute, synchronizeVersions } from '../domain/versions'
 import { applyCommand } from '../domain/commands'
 import { seed } from '../domain/seed'
 export class ApiError extends Error {
@@ -50,7 +51,7 @@ function localRequest(rev?: number, command?: Command): Result {
       temporary = workspace = seed()
     }
   }
-  if (!command) return { workspace }
+  if (!command) return { workspace: synchronizeVersions(workspace, projectMinute()) }
   if (workspace.rev !== rev) throw new ApiError('数据已在其他页面更新，请刷新后重试', 409)
   const result = applyCommand(workspace, command)
   try {

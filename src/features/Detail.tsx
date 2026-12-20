@@ -1,7 +1,15 @@
+import { InstanceChart } from './pipeline/Instance'
+import { PipeInputs, TaskInputs } from './pipeline/Preview'
+import { stageId } from '../domain/blueprint'
+import { currentBranch } from '../domain/versions'
 import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { asNodes, priorTickets, ready } from '../domain/graph'
+import { FlowEditor } from './FlowEditor'
+import { refOptions, readRef } from '../domain/workflow'
 import { app, useApp, useData } from '../store'
-import { me, type Issue, type Ticket } from '../domain/types'
+import { type Issue, type Ticket } from '../domain/types'
 import {
+  isSet,
   current,
   dateStr,
   diffDays,
@@ -10,10 +18,8 @@ import {
   progress,
   range,
   ticketStatus,
-  verName,
 } from '../domain/utils'
 import {
-  Avatar,
   Button,
   cx,
   Dropdown,
@@ -31,14 +37,19 @@ import {
   Tabs,
 } from '../components/ui'
 import { FileList } from '../components/Files'
-import { ItemLink } from '../components/Issues'
+import { AssignedVersion, AutoStart, Hierarchy, Topic, TypeDialog } from './DetailTools'
+import { EditableCell } from '../components/EditableCell'
 import { Grid } from '../components/Grid'
-import { Activity } from '../components/Activity'
-import { Description } from '../components/Description'
+import { Conversation } from '../components/Conversation'
+import { Description, DescriptionField } from '../components/Description'
 import { Donut } from '../components/Donut'
 import { TicketEditor, ticketChange, Workflow } from '../components/Workflow'
-import { Relations } from './Relations'
+import { Relations, RelationPicker } from './Relations'
+import { BugDetails } from './BugDetails'
 import * as I from '../icons'
+import { CustomField } from '../components/CustomField'
+import { type Config } from '../domain/types'
+import { customFields, displayField, fieldError, spec } from '../domain/fields'
 
 function Section({
   label,
@@ -71,6 +82,79 @@ function Remind({ issue }: { issue: Issue }) {
     />
   )
 }
+function OutputField({ issue: i, t, field: f }: { issue: Issue; t: Ticket; field: Config }) {
+  const w = useData(),
+    pending = useApp((s) => s.pending)
+  const [editing, edit] = useState(false),
+    [value, set] = useState('')
+  const raw = t.fields?.[f.id] || ''
+  const error = fieldError(w, f, value)
+  if (spec(f).kind === '说明') return <Description value={spec(f).hint || f.description} />
+  return (
+    <Field
+      label={f.name}
+      required={f.required}
+      hint={
+        !t.finished &&
+        !ended(i) && (
+          <IconButton
+            small
+            icon={I.PencilSimpleLine}
+            label={'编辑输出 ' + f.name}
+            onClick={() => {
+              set(raw)
+              edit(true)
+            }}
+          />
+        )
+      }
+    >
+      {raw ? (
+        <Description value={displayField(w, f, raw)} />
+      ) : (
+        <span className="muted">{f.required ? '提交时填写' : '暂未填写'}</span>
+      )}
+      {editing && (
+        <Modal
+          width={480}
+          title="编辑工单输出"
+          onClose={() => edit(false)}
+          footer={
+            <>
+              <Button onClick={() => edit(false)}>取消</Button>
+              <Button
+                variant="primary"
+                busy={pending}
+                disabled={!!error || raw === value}
+                onClick={async () => {
+                  if (
+                    await app().send(
+                      {
+                        type: 'ticket',
+                        id: i.id,
+                        ticket: t.id,
+                        patch: { fields: { ...t.fields, [f.id]: value } },
+                      },
+                      '输出已保存',
+                    )
+                  )
+                    edit(false)
+                }}
+              >
+                保存
+              </Button>
+            </>
+          }
+        >
+          <div className="dialog-body">
+            <CustomField field={f} value={value} set={set} error={value ? error : undefined} />
+          </div>
+        </Modal>
+      )}
+    </Field>
+  )
+}
+
 function TicketCard({
   issue: i,
   t,
@@ -86,13 +170,14 @@ function TicketCard({
 }) {
   const [edit, change] = useState(false)
 
-  const active = current(i)?.id === t.id
+  const w = useData()
+  const active = ready(i, t)
   return (
     <div className="ticket-detail">
       <IconButton className="ticket-close" icon={I.X} label="收起工单信息" onClick={onClose} small />
       <div className="ticket-summary col g16">
         <div className="row">
-          <h2 className="ell" title={t.name}>
+          <h2 className="ell" data-tip={t.name}>
             {t.id} {t.name}
           </h2>
           <IconButton small label="编辑工单" icon={I.PencilSimpleLine} onClick={() => change(true)} />
@@ -101,7 +186,7 @@ function TicketCard({
           {active && (
             <>
               <Remind issue={i} />
-              <IssueAction issue={i} primary output={output} />
+              <IssueAction issue={i} primary ticket={t.id} output={output} />
             </>
           )}
         </div>
@@ -148,19 +233,52 @@ function TicketCard({
         </div>
       </div>
       <div className="ticket-info">
+        {i.pipeline && i.tickets.indexOf(t) >= 0 && (
+          <PipeInputs
+            instance={i}
+            node={stageId(i.pipeline.stages[i.tickets.indexOf(t)], i.tickets.indexOf(t))}
+          />
+        )}
+
         <Section label="工单描述" start={false}>
-          <Description value={i.description} />
+          <Description value={t.description || i.description} />
         </Section>
-        <Section label="工单输入" start={false}>
-          {i.tickets.indexOf(t) > 0 ? (
-            <p className="break">
-              {i.tickets[i.tickets.indexOf(t) - 1]?.output || '上一个工单暂未填写输出'}
-            </p>
+        <Section label="工单输入">
+          {t.inputs?.length ? (
+            t.inputs.map((ref) => {
+              const f = refOptions(w, asNodes(i.tickets), i.form).find(
+                (p) => p.node === ref.node && p.id === ref.field,
+              )
+              return (
+                <Field key={ref.node + '-' + ref.field} label={f?.name || '工单输入'}>
+                  <div
+                    className="read-only-work"
+                    aria-readonly="true"
+                    role="textbox"
+                    data-tip={'引用自' + (f?.source || '工单')}
+                  >
+                    {readRef(w, i, ref)}
+                  </div>
+                </Field>
+              )
+            })
+          ) : priorTickets(i, t).length ? (
+            priorTickets(i, t).map((p) => (
+              <div key={p.id} className="read-only-work">
+                <small className="muted">{p.name}</small>
+                <p>{p.output || '上一个工单暂未填写输出'}</p>
+              </div>
+            ))
           ) : (
             <Description value={i.description} />
           )}
         </Section>
         <Section label="工单输出">
+          {customFields(w, '工单', t)
+            .filter((f) => t.fields?.[f.id] || f.required || t.outputs?.some((p) => p.id === f.id))
+            .map((f) => (
+              <OutputField key={t.id + '-' + f.id} issue={i} t={t} field={f} />
+            ))}
           <Field label="负责人" required>
             <MemberSelect
               value={t.owner}
@@ -228,22 +346,14 @@ function Properties({ issue: i }: { issue: Issue }) {
       '计划排期',
       <div className="wrap">
         {range(i.start, i.end)}（共 {diffDays(i.end, i.start) + 1} 天）
+        {task && i.status === '待启动' && <AutoStart issue={i} />}
         {late(i) && <Status value={ended(i) ? '完工逾期' : '已逾期'} />}
       </div>,
     ],
     ['实际运行', range(i.began, i.finished)],
     [i.kind + '类型', i.type],
-    [
-      '所属版本',
-      i.version ? (
-        <button className="link" onClick={() => app().go('版本', { v: i.version })}>
-          {verName(w, i.version)}
-        </button>
-      ) : (
-        '待规划'
-      ),
-    ],
-    [i.kind + '描述', <Description value={i.description} />],
+    ['所属版本', <AssignedVersion issue={i} />],
+    [i.kind + '描述', <DescriptionField issue={i} />],
   ]
   if (task || i.kind === '管线实例')
     props.splice(5, 0, [
@@ -256,8 +366,21 @@ function Properties({ issue: i }: { issue: Issue }) {
     ])
   if (i.resolution) props.push(['处理结果', <span className="break">{i.resolution}</span>])
   for (const [id, val] of Object.entries(i.fields || {})) {
-    const f = w.configs.find((x) => x.id === id)
-    if (f && val) props.push([f.name, val])
+    const f = [...w.configs, ...(i.form ?? [])].find((x) => x.id === id)
+    if (f && val && !i.form?.some((x) => x.id === id)) props.push([f.name, displayField(w, f, val)])
+  }
+  for (const f of i.form || []) {
+    const v = i.fields?.[f.id]
+    props.push([
+      f.name,
+      spec(f).kind === '说明' ? (
+        <Description value={spec(f).hint || f.description} />
+      ) : (
+        <EditableCell row={{ i }} column={'field_' + f.id} title={f.name}>
+          {v ? displayField(w, f, v) : <span className="muted">暂未填写</span>}
+        </EditableCell>
+      ),
+    ])
   }
   if (i.attachments.length) props.push(['附件', <FileList files={i.attachments} />])
   props.push([
@@ -269,6 +392,7 @@ function Properties({ issue: i }: { issue: Issue }) {
   ])
   return (
     <div className="col g16">
+      {task && <TaskInputs issue={i} />}
       <dl className="record-props">
         {props.map(([label, value]) => (
           <Fragment key={label}>
@@ -302,11 +426,12 @@ function Properties({ issue: i }: { issue: Issue }) {
 
 function DetailBody({ issue: i }: { issue: Issue }) {
   const w = useData(),
-    { route, pending, opened } = useApp()
-  const [full, max] = useState(false)
+    { route, opened } = useApp()
+  const [full, max] = useState(false),
+    [process, configure] = useState(false)
+  const [dialog, setDialog] = useState<'type' | 'rename' | 'delete' | 'linkBug'>()
   const first = i.kind + '详情'
-  const [tab, select] = useState(first),
-    [comment, set] = useState('')
+  const [tab, select] = useState(isSet(i) ? '子任务' : first)
   const [hidden, showHidden] = useState(false)
   const [outputs, setOutputs] = useState<
     Record<string, { value?: string; original?: string } | undefined>
@@ -315,7 +440,12 @@ function DetailBody({ issue: i }: { issue: Issue }) {
     const edited = work && outputs[work.id]
     return edited?.original === work?.output ? edited?.value : undefined
   }
-  const ticket = hidden ? undefined : (route.work ?? current(i)?.id)
+  const instance =
+    i.kind === '任务' ? w.items.find((x) => x.pipeline?.steps.some((s) => s.taskId === i.id)) : undefined
+  const ticket =
+    (instance && !route.work) || hidden || (isSet(i) && !route.work)
+      ? undefined
+      : (route.work ?? current(i)?.id)
   const t = i.tickets.find((x) => x.id === ticket)
   const tabs = [
     first,
@@ -330,7 +460,6 @@ function DetailBody({ issue: i }: { issue: Issue }) {
     parent = w.items.find((x) => x.id === i.parent)
   const flow = useRef<HTMLDivElement>(null),
     bottom = useRef<HTMLDivElement>(null)
-  const logs = w.logs.filter((log) => log.target === i.id)
   const score = progress(i)
   const isDone = ended(i)
   const edit = () => app().edit({ kind: i.kind, edit: i.id })
@@ -345,13 +474,9 @@ function DetailBody({ issue: i }: { issue: Issue }) {
     app().detail(i.id, id)
     if (id) requestAnimationFrame(() => flow.current?.scrollIntoView({ block: 'start' }))
   }
-  async function post() {
-    if (!comment.trim()) return
-    if (await app().send({ type: 'comment', ids: [i.id], text: comment.trim() }, '评论已发布')) {
-      set('')
-      select('动态')
-      requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: 'start' }))
-    }
+  function reveal() {
+    select('动态')
+    requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: 'start' }))
   }
   async function copy() {
     try {
@@ -372,23 +497,33 @@ function DetailBody({ issue: i }: { issue: Issue }) {
       title={i.kind + '详情 ' + i.id}
       hiddenTitle
       onClose={close}
-      className={cx('detail-pane', full && 'detail-full')}
+      className={cx('detail-pane', full && 'detail-full', i.kind === '缺陷' && 'bug-pane')}
     >
       <div className="detail-head row g4">
         <div className="row detail-tabs grow">
+          {instance && !opened.includes(instance.id) && (
+            <div className="row g4">
+              <button onClick={() => app().detail(instance.id)} data-tip={instance.title}>
+                #{instance.id}
+                <span className="tab-caption ell">{instance.title}</span>
+              </button>
+            </div>
+          )}
           {opened.map((id) => {
             const x = w.items.find((y) => y.id === id)
             if (!x) return null
             return (
               <div key={id} className={cx('row g4', id === i.id && 'active')}>
-                <button title={x.title} onClick={() => app().detail(id)}>
-                  {id}
+                <button data-tip={x.title} onClick={() => app().detail(id)}>
+                  #{id}
+                  {opened.length < 5 && <span className="tab-caption ell">{x.title}</span>}
                 </button>
                 <IconButton icon={I.X} size={12} label={'关闭 ' + id} onClick={() => forget(id)} />
               </div>
             )
           })}
         </div>
+        <Topic issue={i} />
         <IconButton icon={I.LinkSimple} label="复制链接" onClick={copy} />
         <IconButton
           icon={full ? I.ArrowsIn : I.ArrowsOut}
@@ -398,6 +533,17 @@ function DetailBody({ issue: i }: { issue: Issue }) {
         <Dropdown
           align="end"
           items={[
+            { label: i.kind + '名称', icon: I.PencilSimpleLine, onClick: () => setDialog('rename') },
+            i.kind !== '管线实例' && {
+              label: '变更类型',
+              icon: I.ArrowRight,
+              onClick: () => setDialog('type'),
+            },
+            i.kind !== '管线实例' && {
+              label: '以此新建',
+              icon: I.CopySimple,
+              onClick: () => app().edit({ kind: i.kind, copy: i.id }),
+            },
             { label: '编辑' + i.kind, icon: I.PencilSimple, onClick: edit },
             { label: i.following ? '取消关注' : '关注', icon: I.Star, onClick: follow },
             i.kind === '任务' &&
@@ -410,6 +556,7 @@ function DetailBody({ issue: i }: { issue: Issue }) {
               label: '关联缺陷',
               icon: I.Bug,
               onClick: () => {
+                if (i.kind === '缺陷') return setDialog('linkBug')
                 select('关联缺陷')
                 requestAnimationFrame(() => bottom.current?.scrollIntoView())
               },
@@ -419,194 +566,247 @@ function DetailBody({ issue: i }: { issue: Issue }) {
               icon: I.XCircle,
               onClick: () => useApp.setState({ opened: [i.id] }),
             },
+            i.kind !== '管线实例' && 'line',
+            i.kind !== '管线实例' && {
+              label: '删除' + i.kind,
+              icon: I.Trash,
+              danger: true,
+              onClick: () => setDialog('delete'),
+            },
           ]}
         >
           <IconButton label="详情选项" icon={I.DotsThree} size={18} />
         </Dropdown>
         <IconButton variant="plain" icon={I.X} size={20} label="关闭详情" onClick={close} />
       </div>
+      {dialog === 'linkBug' ? (
+        <RelationPicker issue={i} kind="缺陷" close={() => setDialog(undefined)} />
+      ) : (
+        dialog && (
+          <TypeDialog
+            issue={i}
+            mode={dialog}
+            close={() => setDialog(undefined)}
+            onRemove={() => forget(i.id)}
+          />
+        )
+      )}
       <div className="detail-scroll">
-        <div className="item-summary row g12">
-          <div className="grow col g4">
-            <div className="row secondary text-sm">
-              {parent ? (
-                <>
-                  <I.GitBranch />
-                  父任务
-                  <ItemLink issue={parent} />
-                </>
-              ) : (
-                <>
-                  <I.Hash />
-                  {i.kind} <span className="vline" />
-                  <span className="ell">{i.type}</span>
-                </>
-              )}
-              {version && (
-                <>
-                  <I.CaretRight />
-                  <button className="ell" onClick={() => app().go('版本', { v: version.id })}>
-                    {version.name}
-                  </button>
-                </>
-              )}
-            </div>
-            <div className="wrap">
-              <h2 title={i.title}>
-                {i.id} {i.title}
-              </h2>
-              <IconButton
-                small
-                icon={I.PencilSimpleLine}
-                label={'编辑' + i.kind + '基本信息'}
-                onClick={edit}
-              />
-              <Status value={i.status} />
-              {version && <span className="status status-blue">提交分支 · {version.branch}</span>}
-              {late(i) && !isDone && <Status value="已逾期" />}
-            </div>
-          </div>
-          <div className="row g12 item-actions">
-            <span className="row g4" title="按已完成工单占比计算进度">
-              <Donut
-                size={24}
-                thickness={4}
-                segments={[
-                  { label: '进度', value: score, color: '#1fc768' },
-                  { label: '剩余', value: 100 - score, color: '#dedfee' },
-                ]}
-              />
-              {score}%
-            </span>
-            {!isDone && <Remind issue={i} />}
-            <IssueAction issue={i} primary output={draftFor(current(i))} />
-          </div>
-        </div>
-        {i.tickets.length > 0 && (
-          <div className="detail-flow col g12" ref={flow}>
-            <Workflow
-              issue={i}
-              tickets={i.tickets}
-              selected={t?.id}
-              onSelect={switchWork}
-              onEdit={edit}
-            />
-            {t && (
-              <TicketCard
-                issue={i}
-                key={t.id}
-                t={t}
-                output={draftFor(t) ?? t.output ?? ''}
-                set={(v) =>
-                  setOutputs((prev) => ({ ...prev, [t.id]: { value: v, original: t.output } }))
-                }
-                onClose={() => switchWork(undefined)}
-              />
+        {i.kind === '缺陷' ? (
+          <BugDetails issue={i} full={full} onEdit={edit} />
+        ) : (
+          <>
+            {instance && (
+              <div className="detail-pipe">
+                <InstanceChart
+                  issue={instance}
+                  selected={i.id}
+                  activate={(task) => app().detail(task.id)}
+                  open={(f) => app().detail(instance.id, instance.tickets[f.index]?.id)}
+                />
+              </div>
             )}
-          </div>
-        )}
-        <div ref={bottom} className="detail-bottom">
-          <Tabs items={tabs} value={tab} set={select} label="详情栏目" />
-          <div className="detail-tab-body">
-            {tab === first ? (
-              <Properties issue={i} />
-            ) : tab === '动态' ? (
-              <Activity logs={logs} />
-            ) : tab === '工单列表' ? (
-              <Grid
-                small
-                label="全部工单"
-                rows={i.tickets}
-                rowKey={(row) => row.id}
-                columns={[
-                  { key: 'id', label: '编号', size: 109, render: (r) => r.id },
-                  {
-                    key: 'title',
-                    label: '工单名称',
-                    size: 150,
-                    render: (r) => (
-                      <button className="link ell" onClick={() => switchWork(r.id)}>
-                        {r.name}
+            <div className="item-summary row g12">
+              <div className="grow col g4">
+                <div className="row secondary text-sm">
+                  {parent || (i.kind === '任务' && w.items.some((x) => x.parent === i.id)) ? (
+                    <Hierarchy issue={i} />
+                  ) : (
+                    <>
+                      <I.Hash />
+                      {i.kind}
+                      <span className="vline" />
+                      <span className="ell">{i.type}</span>
+                    </>
+                  )}
+                  {version && (
+                    <>
+                      <I.CaretRight />
+                      <button className="ell" onClick={() => app().go('版本', { v: version.id })}>
+                        {version.name}
                       </button>
-                    ),
-                    flex: true,
-                  },
-                  {
-                    key: 'owner',
-                    label: '负责人',
-                    size: 115,
-                    render: (r) => <Person id={r.owner} size={22} />,
-                  },
-                  {
-                    key: 'status',
-                    label: '状态',
-                    size: 92,
-                    render: (r) => <Status value={ticketStatus(i, r)} />,
-                  },
-                  { key: 'range', label: '计划排期', size: 206, render: (r) => range(r.start, r.end) },
-                  {
-                    key: 'hours',
-                    label: '实际 / 计划工时',
-                    size: 125,
-                    render: (r) => r.actual + ' / ' + r.planned + ' 小时',
-                  },
-                ]}
-              />
-            ) : (
-              <Relations
-                key={tab}
-                issue={i}
-                child={tab === '子任务'}
-                kind={tab === '关联缺陷' ? '缺陷' : tab === '关联反馈' ? '反馈' : '任务'}
-              />
+                    </>
+                  )}
+                </div>
+                <div className="wrap">
+                  <h2 data-tip={i.title}>
+                    {i.id} {i.title}
+                  </h2>
+                  <IconButton
+                    small
+                    icon={I.PencilSimpleLine}
+                    label={'编辑' + i.kind + '基本信息'}
+                    onClick={edit}
+                  />
+                  <Status value={i.status} />
+                  {version && (
+                    <span className="status status-blue">提交分支 · {currentBranch(version)}</span>
+                  )}
+                  {late(i) && !isDone && <Status value="已逾期" />}
+                </div>
+              </div>
+              <div className="row g12 item-actions">
+                <span
+                  className="row g4"
+                  data-tip={isSet(i) ? '按已完成子任务占比计算进度' : '按已完成工单占比计算进度'}
+                >
+                  <Donut
+                    size={24}
+                    thickness={4}
+                    segments={[
+                      { label: '进度', value: score, color: '#1fc768' },
+                      { label: '剩余', value: 100 - score, color: '#dedfee' },
+                    ]}
+                  />
+                  {score}%
+                </span>
+                {!isDone && <Remind issue={i} />}
+                <IssueAction
+                  issue={i}
+                  primary
+                  ticket={t && ready(i, t) ? t.id : undefined}
+                  output={draftFor(t && ready(i, t) ? t : current(i))}
+                />
+              </div>
+            </div>
+            {i.tickets.length > 0 && (
+              <div
+                className={cx(
+                  'detail-flow col g12',
+                  isSet(i) && tab === '子任务' && !t && 'group-child-flow',
+                )}
+                ref={flow}
+              >
+                <Workflow
+                  issue={i}
+                  tickets={i.tickets}
+                  selected={t?.id}
+                  onSelect={switchWork}
+                  onEdit={
+                    i.kind === '任务' && !isDone && !isSet(i)
+                      ? () => configure(true)
+                      : i.kind === '管线实例'
+                        ? edit
+                        : undefined
+                  }
+                />
+                {process && (
+                  <FlowEditor
+                    value={asNodes(i.tickets)}
+                    issue={i}
+                    close={() => configure(false)}
+                    form={i.form}
+                    art={(i.mode ?? i.type) === '美术资产任务'}
+                  />
+                )}
+
+                {t && (
+                  <TicketCard
+                    issue={i}
+                    key={t.id}
+                    t={t}
+                    output={draftFor(t) ?? t.output ?? ''}
+                    set={(v) =>
+                      setOutputs((prev) => ({ ...prev, [t.id]: { value: v, original: t.output } }))
+                    }
+                    onClose={() => switchWork(undefined)}
+                  />
+                )}
+              </div>
             )}
-          </div>
-        </div>
-      </div>
-      <div className="discussion row g12">
-        <Avatar id={me} />
-        <textarea
-          aria-label="输入评论"
-          placeholder="请输入评论"
-          rows={1}
-          value={comment}
-          onChange={(e) => set(e.target.value)}
-          maxLength={2000}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-              e.preventDefault()
-              void post()
-            }
-          }}
-        />
-        <Button
-          variant={comment ? 'primary' : 'text'}
-          icon={I.PaperPlaneTilt}
-          disabled={!comment.trim() || pending}
-          onClick={post}
-          title="Ctrl / Cmd + Enter"
-        >
-          发送
-        </Button>
-      </div>
-      <div className="watch-line row">
-        <span>关注者</span>
-        {i.following ? <Person id={me} size={22} /> : <span className="muted">暂无关注者</span>}
-        <Button
-          variant="text"
-          small
-          className="push"
-          onClick={() => {
-            select('动态')
-            requestAnimationFrame(() => bottom.current?.scrollIntoView())
-          }}
-        >
-          动态 ({logs.length})
-        </Button>
-        <Button variant="text" small onClick={follow}>
-          <I.Bell weight={i.following ? 'fill' : 'regular'} size={15} />
-          {i.following ? '已关注' : '关注'}
-        </Button>
+            <div
+              ref={bottom}
+              className={cx('detail-bottom', tab === '动态' && !full && 'feed-selected')}
+            >
+              <Tabs
+                items={tabs}
+                value={full && tab === '动态' ? first : tab}
+                set={(value) => {
+                  if (full && value === '动态') {
+                    bottom.current?.scrollIntoView({ block: 'start' })
+                    return
+                  }
+                  select(value)
+                  if (!full)
+                    requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: 'nearest' }))
+                }}
+                label="详情栏目"
+              />
+              {(tab !== '动态' || full) && (
+                <div className="detail-tab-body" key={tab}>
+                  {tab === first || tab === '动态' ? (
+                    <Properties issue={i} />
+                  ) : tab === '工单列表' ? (
+                    <Grid
+                      small
+                      className="ticket-board"
+                      label="全部工单"
+                      rows={i.tickets}
+                      rowKey={(row) => row.id}
+                      columns={[
+                        {
+                          key: 'title',
+                          label: '工单名称',
+                          size: 178,
+                          render: (r) => (
+                            <button
+                              className={cx('work-title ell', r.id === (t ?? current(i))?.id && 'blue')}
+                              data-tip={
+                                r.id + ' · ' + ticketStatus(i, r) + ' · 实际工时 ' + r.actual + ' 小时'
+                              }
+                              onClick={() => switchWork(r.id)}
+                            >
+                              {r.name || '未命名工单'}
+                            </button>
+                          ),
+                          flex: true,
+                        },
+                        {
+                          key: 'owner',
+                          label: '负责人',
+                          size: 264,
+                          render: (r) => (
+                            <EditableCell row={{ i, t: r }} column="owner" title="工单负责人">
+                              <Person id={r.owner} size={22} />
+                            </EditableCell>
+                          ),
+                        },
+                        {
+                          key: 'range',
+                          label: '计划排期',
+                          size: 260,
+                          render: (r) => (
+                            <EditableCell row={{ i, t: r }} column="plan" title="计划排期">
+                              {r.unscheduled ? '未排期' : range(r.start, r.end)}
+                            </EditableCell>
+                          ),
+                        },
+                        {
+                          key: 'hours',
+                          label: '计划工时',
+                          size: 164,
+                          render: (r) => (
+                            <EditableCell row={{ i, t: r }} column="planned" title="计划工时">
+                              {r.planned ? r.planned + ' 小时' : <span className="muted">暂未填写</span>}
+                            </EditableCell>
+                          ),
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <Relations
+                      key={tab}
+                      issue={i}
+                      child={tab === '子任务'}
+                      kind={tab === '关联缺陷' ? '缺陷' : tab === '关联反馈' ? '反馈' : '任务'}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+            <Conversation issue={i} work={t?.id} visible={full || tab === '动态'} reveal={reveal} />
+          </>
+        )}
       </div>
     </Modal>
   )

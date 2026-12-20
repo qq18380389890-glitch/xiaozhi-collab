@@ -1,14 +1,14 @@
 import { who } from '../domain/utils'
-import { useData } from '../store'
+import { useState } from 'react'
+import { app, useData } from '../store'
 import type { Issue, Version } from '../domain/types'
 import { dateStr, diffDays, ended, late, today } from '../domain/utils'
-import { Button, Avatar, cx, Popover } from '../components/ui'
+import { Button, Avatar, cx, Popover, IconButton } from '../components/ui'
 import { Donut } from '../components/Donut'
 import * as I from '../icons'
 import { Description } from '../components/Description'
 
-export const percentage = (n: number, total: number) =>
-  total ? Math.round((100 * n) / total) + '%' : '—'
+import { percentage, reportHint, versionStats } from '../domain/versions'
 type Page = '任务' | '缺陷' | '范围变更记录' | '概览'
 function Progress({ rows, label, open }: { rows: Issue[]; label: '任务' | '缺陷'; open: () => void }) {
   const task = label === '任务'
@@ -31,10 +31,10 @@ function Progress({ rows, label, open }: { rows: Issue[]; label: '任务' | '缺
           <span
             key={s.label}
             className="row g4"
-            title={s.label + ' ' + percentage(s.value, rows.length)}
+            data-tip={s.label + ' ' + s.value + ' 项（' + percentage(s.value, rows.length) + '）'}
           >
             <I.Circle color={s.color} weight="fill" size={14} />
-            {s.label} {s.value}
+            {s.label}
           </span>
         ))}
       </div>
@@ -92,15 +92,7 @@ function LateTasks({ version: v, tasks }: { version: Version; tasks: Issue[] }) 
 }
 export function Statistics({ version: v, go }: { version: Version; go: (p: Page) => void }) {
   const w = useData()
-  const tasks = w.items.filter((i) => i.kind === '任务' && i.version === v.id),
-    bugs = w.items.filter((i) => i.kind === '缺陷' && i.version === v.id)
-  const logs = w.logs.filter(
-    (l) => l.action === 'scope' && w.items.find((x) => x.id === l.target)?.kind === '任务',
-  )
-  const incoming = logs.filter((l) => l.to === v.id).length,
-    outgoing = logs.filter((l) => l.from === v.id).length
-  const count = v.frozen?.total ?? tasks.length,
-    done = v.frozen?.done ?? tasks.filter(ended).length
+  const { tasks, bugs, count, done, incoming, outgoing } = versionStats(w, v)
   const stage = v.frozen ? '封版时' : '当前'
   function card(Icon: I.Icon, label: string, n: string | number, tab: Page) {
     return (
@@ -115,11 +107,9 @@ export function Statistics({ version: v, go }: { version: Version; go: (p: Page)
     return (
       <div className="row secondary g4">
         {label}
-        <Popover content={<div className="secondary text-sm">{note}</div>}>
-          <button aria-label={label + '说明'}>
-            <I.Info size={16} className="muted" />
-          </button>
-        </Popover>
+        <button className="center" data-tip={note} aria-label={label + '说明'}>
+          <I.Info size={16} className="muted" />
+        </button>
       </div>
     )
   }
@@ -131,28 +121,28 @@ export function Statistics({ version: v, go }: { version: Version; go: (p: Page)
         <Progress rows={bugs} open={() => go('缺陷')} label="缺陷" />
         <LateTasks tasks={tasks} version={v} />
         <div className="number-stat">
-          {help('移入统计', '按保留的任务范围变更记录统计移入次数。移入率按移入次数 ÷ 当前任务数计算。')}
+          {help('移入统计', reportHint.移入率!)}
           <div className="row g16">
-            {card(I.ArrowLineDown, '移入任务次数', incoming, '范围变更记录')}
+            {card(I.ArrowLineDown, '锁定后移入任务数', incoming, '范围变更记录')}
             {card(I.Flag, '移入率', percentage(incoming, tasks.length), '范围变更记录')}
           </div>
         </div>
         <div className="number-stat">
-          {help(
-            '移出统计',
-            '按保留的任务范围变更记录统计移出次数。移出率按移出次数 ÷ （当前任务数 + 移出次数）计算。',
-          )}
+          {help('移出统计', reportHint.移出率!)}
           <div className="row g16">
-            {card(I.ArrowLineUp, '移出任务次数', outgoing, '范围变更记录')}
+            {card(I.ArrowLineUp, '锁定后移出任务数', outgoing, '范围变更记录')}
             {card(I.Flag, '移出率', percentage(outgoing, tasks.length + outgoing), '范围变更记录')}
           </div>
         </div>
         <div className="number-stat">
-          {help('版本任务完成率', '封版前实时更新，封版后展示当时的任务数和完成比例。')}
+          {help(
+            '版本任务完成率',
+            v.frozen ? '封版时已完成的任务数/封版时的任务总数' : reportHint.任务完成率!,
+          )}
           <div className="row g16">
-            {card(I.FileMagnifyingGlass, stage + '已完成', done, '任务')}
-            {card(I.Files, stage + '全部任务', count, '任务')}
-            {card(I.ChartBar, stage + '完成率', percentage(done, count), '任务')}
+            {card(I.FileMagnifyingGlass, stage + '任务数-已完成', done, '任务')}
+            {card(I.Files, stage + '任务数-所有', count, '任务')}
+            {card(I.ChartBar, stage + '任务完成率', percentage(done, count), '任务')}
           </div>
         </div>
       </div>
@@ -164,41 +154,87 @@ export default function Overview({
   go,
   finish,
   seal,
+  edit,
+  nodes: editNodes,
 }: {
+  edit: () => void
+  nodes: () => void
   version: Version
   go: (p: Page) => void
   finish: () => void
   seal: () => void
 }) {
   const w = useData()
+  const [ownerOpen, showOwner] = useState(false)
   const days = diffDays(v.end, today())
   const complete = v.status === '已完成'
   const nodes = [
     ['开始时间', dateStr(v.start), v.status !== '未开始'],
-    ['锁定任务移入', v.lockIn ? '已锁定' : '未锁定', v.lockIn],
-    ['锁定任务移出', v.lockOut ? '已锁定' : '未锁定', v.lockOut],
-    ['封版', dateStr(v.sealedAt || v.freeze), !!v.frozen],
-    ['完成', dateStr(v.end), complete],
+    [
+      '锁定任务移入时间',
+      v.lockIn ? (v.inSince ? dateStr(v.inSince) : '已锁定') : dateStr(v.lockInAt),
+      v.lockIn,
+    ],
+    [
+      '锁定任务移出时间',
+      v.lockOut ? (v.outSince ? dateStr(v.outSince) : '已锁定') : dateStr(v.lockOutAt),
+      v.lockOut,
+    ],
+    ['封版', dateStr(v.sealedAt || v.sealAt || v.freeze), !!v.frozen],
+    ['完成', dateStr(v.actualEnd || v.end), complete],
   ]
   return (
     <div className="overview with-scroll">
       <div className="version-summary">
         <section className="inner-card version-basics">
           <h4 className="section-label">基本信息</h4>
-          <div className="row g12 owner-line">
-            <Avatar size={38} id={v.owner} />
-            <div>
-              <small className="muted">版本负责人</small>
-              <p>{who(w, v.owner)}</p>
-            </div>
-          </div>
-          <div className="row meta-line">
+          <Popover
+            open={ownerOpen}
+            onChange={showOwner}
+            width="max-content"
+            className="owner-choices"
+            content={
+              <div className="with-scroll">
+                {w.members
+                  .filter((m) => !m.removed)
+                  .map((m) => (
+                    <button
+                      key={m.id}
+                      className={cx('row g8', m.id === v.owner && 'blue')}
+                      onClick={async () => {
+                        if (
+                          m.id === v.owner ||
+                          (await app().send(
+                            { type: 'version', value: { ...v, owner: m.id } },
+                            '版本负责人已更新',
+                          ))
+                        )
+                          showOwner(false)
+                      }}
+                    >
+                      <Avatar id={m.id} />
+                      {m.name}
+                      {m.id === v.owner && <I.Check size={16} className="push" />}
+                    </button>
+                  ))}
+              </div>
+            }
+          >
+            <button className="row g8 owner-line" aria-label={'更换版本负责人 ' + who(w, v.owner)}>
+              <Avatar size={36} id={v.owner} />
+              <span>
+                <small className="muted">版本负责人</small>
+                <span className="ell">{who(w, v.owner)}</span>
+              </span>
+            </button>
+          </Popover>
+          <button className="row meta-line" onClick={edit} aria-label="编辑里程碑和版本状态">
             <div className="row grow">
               <I.Trophy size={21} />
               <div className="grow">
                 <small>关联里程碑</small>
-                <p className="ell" title={v.milestone}>
-                  {v.milestone}
+                <p className="ell" data-tip={v.milestone}>
+                  {v.milestone || '未关联'}
                 </p>
               </div>
             </div>
@@ -209,19 +245,34 @@ export default function Overview({
                 <p>{v.status}</p>
               </div>
             </div>
-          </div>
+          </button>
           <div className="version-desc">
-            <small className="muted">版本描述</small>
+            <button className="muted text-sm" onClick={edit}>
+              版本描述
+            </button>
             <Description value={v.description || '暂无描述'} />
           </div>
         </section>
         <section className="inner-card milestone-card">
-          <h4 className="section-label">关键节点</h4>
+          <h4 className="section-label">
+            关键节点
+            {!complete && (
+              <IconButton small icon={I.PencilSimpleLine} label="编辑关键节点" onClick={editNodes} />
+            )}
+          </h4>
           <div className="milestone-scroll">
             <div className="milestone-content">
               <div className="branch-row">
-                <span className="status status-blue">封版前提交分支 · {v.branch}</span>
-                <span className="status status-orange">封版后提交分支 · Release</span>
+                <button onClick={edit} className="status status-blue" data-tip={v.branch}>
+                  <span className="ell">封版前提交分支：{v.branch}</span>
+                </button>
+                <button
+                  onClick={edit}
+                  className="status status-orange"
+                  data-tip={v.afterBranch || 'Release'}
+                >
+                  <span className="ell">封版后提交分支：{v.afterBranch || 'Release'}</span>
+                </button>
               </div>
               <div className="milestones">
                 {nodes.map(([name, time, on]) => (
@@ -230,7 +281,11 @@ export default function Overview({
                     <strong>{name}</strong>
                     <small>
                       <span className="long-date">{time}</span>
-                      <span className="short-date">{String(time).replace(/^\d{4}\//, '')}</span>
+                      <span className="short-date">
+                        {String(time)
+                          .replace(/^\d{4}\//, '')
+                          .replace(' ', '\n')}
+                      </span>
                     </small>
                   </div>
                 ))}

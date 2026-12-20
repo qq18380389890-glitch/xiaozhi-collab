@@ -393,6 +393,19 @@
     text-align: left;
     overflow-wrap: anywhere;
   }
+  .mobile-issue .mobile-ticket {
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+    color: var(--muted);
+  }
+  .mobile-ticket .table-link {
+    font-size: 14px;
+    color: var(--blue);
+    min-width: 0;
+  }
+  .mobile-ticket :is(small, svg, .issue-action) {
+    flex-shrink: 0;
+  }
   .mobile-issue .person {
     font-size: 12px;
   }
@@ -446,5 +459,89 @@
   }
   .tracker-task-grid .grid .col-node {
     width: 134px !important;
+  }
+}
+.work-finished {
+  height: calc(100% - 165px);
+  display: grid;
+  place-items: center;
+  color: var(--secondary);
+}
+.work-finished .empty strong {
+  font-weight: 400;
+  color: var(--secondary);
+}
+.work-find > .btn {
+  opacity: 0;
+}
+.work-find:has(.search-box) > .btn,
+.work-head:hover .work-find > .btn,
+.work-find:focus-within > .btn {
+  opacity: 1;
+}
+.work-switch.personal-switch .tabs-segment button:first-child {
+  min-width: 80px;
+}
+.work-panel:has(.work-group:only-child) .work-switch {
+  margin-bottom: 16px;
+}
+.work-panel:has(.work-group:only-child) .work-group > .grid-box:first-child {
+  margin-top: 6px;
+}
+.period-select[data-state='open'] {
+  border-color: var(--blue);
+}
+.period-select[data-state='open'] svg {
+  transform: rotate(180deg);
+}
+.work-menu .sub-version {
+  width: 100%;
+  text-align: left;
+  padding-left: 44px;
+  display: block;
+  min-width: 0;
+}
+.work-menu .cluster-toggle {
+  padding-left: 26px;
+}
+.work-menu .cluster-toggle small {
+  margin-left: 36px;
+}
+.sub-version small {
+  white-space: nowrap;
+}
+.sub-version svg,
+.sub-version .status {
+  flex: none;
+}
+.sub-version .row > span.ell {
+  min-width: 0;
+}
+.split-name {
+  flex: 1;
+  gap: 4px;
+}
+.split-name .table-link {
+  max-width: calc(50% - 10px);
+}
+.split-name svg,
+.split-name .table-link:last-child {
+  color: var(--secondary);
+}
+.split-name .table-link:last-child:hover {
+  color: var(--blue);
+}
+@media (max-width: 720px) {
+  .work-find > .btn {
+    opacity: 1;
+  }
+  .work-find .search-box {
+    max-width: 34vw;
+  }
+  .work-find {
+    min-width: 0;
+  }
+  .work-switch.personal-switch .tabs-segment button:first-child {
+    min-width: 0;
   }
 }

@@ -1,8 +1,9 @@
-import { Component, type ReactNode, useEffect } from 'react'
+import { Component, lazy, type ReactNode, Suspense, useEffect } from 'react'
 import { app, listenNavigation, useApp } from './store'
 import { AppFeedback, Shell } from './components/Shell'
 import { asset, Button, Loader } from './components/ui'
 import Workbench from './features/Workbench'
+import HelpTips from './components/HelpTips'
 import { Schedule } from './features/Schedule'
 import './styles/base.css'
 import './styles/shell.css'
@@ -15,14 +16,27 @@ import './styles/pipelines.css'
 import './styles/versions.css'
 import './styles/settings.css'
 import './styles/panels.css'
+import './styles/controls.css'
+import './styles/query.css'
+import './styles/cells.css'
+import './styles/discussion.css'
+import './styles/relations.css'
+import './styles/plan.css'
+import './styles/flow-editor.css'
+import './styles/studio.css'
 import Panels from './features/Panels'
-import Settings from './features/Settings'
-import Versions from './features/Versions'
-import Pipelines, { PipelineForm } from './features/Pipelines'
+import { PipelineForm } from './features/pipeline/Launch'
 import Detail from './features/Detail'
 import { ActionDialog } from './features/ActionDialog'
+import { BugForm } from './features/BugForm'
+import './styles/defects.css'
 import IssueForm from './features/IssueForm'
 import { Tracker } from './features/Tracker'
+
+const Settings = lazy(() => import('./features/Settings'))
+const Versions = lazy(() => import('./features/Versions'))
+const Pipelines = lazy(() => import('./features/Pipelines'))
+
 function Boot({ message, retry }: { message: string; retry: () => void }) {
   return (
     <div className="boot">
@@ -89,30 +103,35 @@ export function App() {
   return (
     <Boundary>
       <Shell>
-        {route.area === '设置' ? (
-          <Settings />
-        ) : route.area === '版本' ? (
-          <Versions />
-        ) : route.area === '管线' ? (
-          <Pipelines key={route.sub} />
-        ) : route.area === '任务' || route.area === '缺陷' ? (
-          <Tracker kind={route.area} />
-        ) : route.area === '人力' ? (
-          <div className="workspace">
-            <Schedule />
-          </div>
-        ) : (
-          <Workbench key={route.sub} />
-        )}
+        <Suspense fallback={<Loader label={'正在载入' + route.area + '…'} />}>
+          {route.area === '设置' ? (
+            <Settings />
+          ) : route.area === '版本' ? (
+            <Versions />
+          ) : route.area === '管线' ? (
+            <Pipelines />
+          ) : route.area === '任务' || route.area === '缺陷' ? (
+            <Tracker kind={route.area} />
+          ) : route.area === '人力' ? (
+            <div className="workspace">
+              <Schedule />
+            </div>
+          ) : (
+            <Workbench key={route.sub} />
+          )}
+        </Suspense>
       </Shell>
       {route.id && <Detail id={route.id} />}
       {form?.kind === '管线实例' ? (
         <PipelineForm intent={form} />
+      ) : form?.kind === '缺陷' ? (
+        <BugForm intent={form} />
       ) : (
         form && <IssueForm intent={form} />
-      )}{' '}
+      )}
       {action && target && <ActionDialog issue={target} mode={action.mode} />}
       {panel && <Panels key={panel} name={panel} />}
+      <HelpTips />
       <AppFeedback />
     </Boundary>
   )

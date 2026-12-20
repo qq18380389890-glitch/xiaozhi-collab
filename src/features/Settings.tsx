@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { app, useApp, useData } from '../store'
-import { roles, permNames, type Config, type Role } from '../domain/types'
-import { templatePipeline } from '../domain/seed'
-import { Button, Check, Confirm, cx, Empty, Field, Input, Modal, Search, Tabs } from '../components/ui'
+import { type Config } from '../domain/types'
+import { VersionTemplates } from './Reports'
+import { Permissions } from './Permissions'
+import '../styles/access.css'
+import { Button, Confirm, cx, Empty, Search, Tabs } from '../components/ui'
 import { Grid } from '../components/Grid'
+import { TaskTemplate } from './TaskTemplate'
 import Members from './Members'
-import { PipelineEditor } from './PipelineBoard'
-import * as I from '../icons'
+import { FieldManager } from './Fields'
+import { PipelineLibrary } from './pipeline/Library'
 
 const settings = [
   '项目成员管理',
@@ -22,134 +25,49 @@ export default function Settings() {
   return (
     <div className="settings-page">
       <div className="settings-tabs">
-        <Tabs items={settings} value={tab} label="项目设置" set={(sub) => app().go('设置', { sub })} />
+        <Tabs
+          items={settings.map((value) => ({ value, label: value.replace('模版', '模板') }))}
+          value={tab}
+          label="项目设置"
+          set={(sub) => app().go('设置', { sub })}
+        />
       </div>
       <div className="panel settings-content">
         {tab === '项目成员管理' ? (
           <Members />
         ) : tab === '项目权限管理' ? (
           <Permissions />
+        ) : tab === '字段管理' ? (
+          <FieldManager />
+        ) : tab === '版本模版配置' ? (
+          <VersionTemplates />
+        ) : tab === '管线模版管理' ? (
+          <PipelineLibrary />
         ) : (
-          <Configs key={tab} category={tab} />
+          <TaskConfigs />
         )}
       </div>
     </div>
   )
 }
 
-function Permissions() {
-  const w = useData(),
-    pending = useApp((s) => s.pending)
-  const [role, select] = useState<Role>('成员')
-  const [values, set] = useState(w.permissions[role])
-  const [preview, show] = useState(false)
-  function change(r: Role) {
-    select(r)
-    set(w.permissions[r])
-  }
-  const members = w.members.filter((m) => !m.removed && m.role === role)
-  return (
-    <div className="permission-page with-scroll">
-      <div className="between wrap">
-        <h2>角色权限</h2>
-        <Button icon={I.Eye} onClick={() => show(true)}>
-          预览角色
-        </Button>
-      </div>
-      <Tabs kind="segment" items={roles} value={role} set={change} label="权限角色" />
-      <div className="row wrap">
-        {members.length ? (
-          members.map((m) => (
-            <span className="chip" key={m.id}>
-              {m.name}
-            </span>
-          ))
-        ) : (
-          <small className="muted">尚未分配此角色</small>
-        )}
-      </div>
-      <div className="access-table">
-        {['工作协同', '项目管理'].map((group, j) => (
-          <div className="col g16" key={group}>
-            <h4 className="section-label">{group}</h4>
-            {(j ? permNames.slice(5) : permNames.slice(0, 5)).map((name) => (
-              <Check
-                key={name}
-                checked={values.includes(name)}
-                disabled={role === '管理员' || name === '查看项目'}
-                onChange={(on) => set(on ? [...values, name] : values.filter((x) => x !== name))}
-              >
-                {name}
-              </Check>
-            ))}
-          </div>
-        ))}
-      </div>
-      <p className="muted">
-        此处演示角色配置和权限预览。当前体验使用管理员身份，配置仅在本演示空间保存。
-      </p>
-      <div className="row">
-        <Button
-          variant="primary"
-          disabled={
-            role === '管理员' || [...values].sort().join() === [...w.permissions[role]].sort().join()
-          }
-          busy={pending}
-          onClick={() => app().send({ type: 'permissions', role, values }, '权限已保存')}
-        >
-          保存权限
-        </Button>
-        <Button onClick={() => change(role)}>还原</Button>
-      </div>
-      {preview && (
-        <Modal title={role + ' · 权限预览'} onClose={() => show(false)}>
-          <div className="dialog-body col g12">
-            {permNames.map((name) => {
-              const allowed = values.includes(name)
-              return (
-                <div className="between" key={name}>
-                  {name}
-                  <span className={cx('row', allowed ? 'green' : 'muted')}>
-                    {allowed ? <I.CheckCircle /> : <I.LockSimple />}
-                    {allowed ? '允许' : '受限'}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </Modal>
-      )}
-    </div>
-  )
-}
-
-type Category = Config['category']
-const labelOf: Record<Category, string> = {
-  字段管理: '字段',
-  任务模版管理: '任务模版',
-  管线模版管理: '管线模版',
-  版本模版配置: '版本模版',
-}
-function Configs({ category }: { category: Category }) {
+function TaskConfigs() {
+  const category = '任务模版管理'
   const w = useData()
   const [q, search] = useState(''),
     [editing, edit] = useState<Config>(),
     [remove, del] = useState<Config>()
-  const label = labelOf[category]
+  const label = '任务模版'
   const list = w.configs.filter((c) => c.category === category && c.name.includes(q.trim()))
-  const pipeline = category === '管线模版管理',
-    field = category === '字段管理'
   function create() {
     edit({
       id: '',
       category,
       name: '',
       description: '',
-      options:
-        category === '任务模版管理' ? ['制作', '验收'] : category === '版本模版配置' ? ['Weekly'] : [],
+      options: ['制作', '验收'],
       active: true,
       required: false,
-      pipeline: pipeline ? templatePipeline() : undefined,
     })
   }
   return (
@@ -188,31 +106,20 @@ function Configs({ category }: { category: Category }) {
             key: 'description',
             size: 200,
             label: '说明',
-            render: (c) => <span title={c.description}>{c.description || '—'}</span>,
+            render: (c) => <span data-tip={c.description}>{c.description || '—'}</span>,
           },
           {
             key: 'details',
             size: 234,
-            label: field
-              ? '选项'
-              : pipeline
-                ? '阶段'
-                : category === '版本模版配置'
-                  ? '提交分支'
-                  : '工单流程',
+            label: '工单流程',
             flex: true,
             render: (c) => (
-              <span title={c.options.join(' / ')}>
-                {c.options.join(field ? '、' : ' → ') || '文本输入'}
+              <span data-tip={c.options.join(' / ')}>
+                {c.task?.mode === '任务集'
+                  ? '任务集 · ' + (c.task.children?.rows.length || 0) + ' 个子任务'
+                  : c.options.join(' → ') || '文本输入'}
               </span>
             ),
-          },
-          {
-            key: 'required',
-            size: 80,
-            label: '必填',
-            hide: !field,
-            render: (c) => (c.required ? '是' : '否'),
           },
           {
             key: 'status',
@@ -250,7 +157,7 @@ function Configs({ category }: { category: Category }) {
           },
         ]}
       />
-      {editing && <ConfigEditor value={editing} close={() => edit(undefined)} />}
+      {editing && <TaskTemplate value={editing} close={() => edit(undefined)} />}
       {remove && (
         <Confirm
           danger
@@ -266,114 +173,5 @@ function Configs({ category }: { category: Category }) {
         </Confirm>
       )}
     </div>
-  )
-}
-
-function ConfigEditor({ value, close }: { value: Config; close: () => void }) {
-  const [c, set] = useState(value),
-    [text, change] = useState(value.options.join('\n'))
-  const pending = useApp((s) => s.pending)
-  const field = c.category === '字段管理',
-    task = c.category === '任务模版管理'
-  const label = labelOf[c.category]
-  const options = c.pipeline
-    ? c.pipeline.stages.map((s) => s.name)
-    : text
-        .split(/\n/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-  const error =
-    !options.length && !field
-      ? '请至少添加一项内容'
-      : options.length > 32
-        ? '最多支持 32 项'
-        : options.some((s) => s.length > 40)
-          ? '请将每项控制在 40 字以内'
-          : field && new Set(options).size !== options.length
-            ? '选项不能重复'
-            : ''
-  async function save() {
-    if (
-      await app().send(
-        {
-          type: 'config',
-          value: {
-            ...c,
-            name: c.name.trim(),
-            options,
-            pipeline: c.pipeline ? { ...c.pipeline, name: c.name.trim() } : undefined,
-          },
-        },
-        label + '已保存',
-      )
-    )
-      close()
-  }
-  return (
-    <Modal
-      title={(c.id ? '编辑' : '新建') + label}
-      width={c.pipeline ? 1350 : 520}
-      onClose={close}
-      footer={
-        <>
-          <Button onClick={close}>取消</Button>
-          <Button variant="primary" disabled={!c.name.trim() || !!error} busy={pending} onClick={save}>
-            保存
-          </Button>
-        </>
-      }
-    >
-      <div className="dialog-body col g16">
-        <Field label={label + '名称'} required>
-          <Input
-            data-autofocus
-            aria-label={label + '名称'}
-            value={c.name}
-            maxLength={30}
-            onChange={(e) => set({ ...c, name: e.target.value })}
-          />
-        </Field>
-        <Field label="说明">
-          <Input
-            aria-label="说明"
-            maxLength={200}
-            value={c.description}
-            onChange={(e) => set({ ...c, description: e.target.value })}
-          />
-        </Field>
-        {c.pipeline ? (
-          <PipelineEditor value={c.pipeline} onChange={(pipeline) => set({ ...c, pipeline })} />
-        ) : (
-          <Field
-            error={error}
-            required={!field}
-            label={field ? '选项（留空则为文本字段）' : task ? '工单顺序' : '可选提交分支'}
-            hint={<small className="muted push">每行一项</small>}
-          >
-            <textarea
-              aria-label="内容列表"
-              value={text}
-              maxLength={1600}
-              onChange={(e) => change(e.target.value)}
-            />
-          </Field>
-        )}
-        <div className="row g16">
-          <Check checked={c.active} onChange={(active) => set({ ...c, active })}>
-            启用{label}
-          </Check>
-          {field && (
-            <Check checked={c.required} onChange={(required) => set({ ...c, required })}>
-              新建任务时必填
-            </Check>
-          )}
-        </div>
-        {task && (
-          <small className="muted">
-            名称中含审核、验收、评审、回归的工单将默认需要审核。新建任务时可单独调整。
-          </small>
-        )}
-      </div>
-    </Modal>
   )
 }

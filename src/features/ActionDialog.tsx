@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { app, useApp, useData } from '../store'
-import { type Action, type Issue } from '../domain/types'
-import { current, nextAction, who } from '../domain/utils'
-import { Button, Field, Input, KindIcon, Modal, Status } from '../components/ui'
+import { customFields, fieldError } from '../domain/fields'
+import { MissingFields } from '../components/CustomField'
+import { type Action, type Issue, type FieldValues } from '../domain/types'
+import { blocking } from '../domain/relations'
+import { priorTickets, runnable, afterSubmit } from '../domain/graph'
+import { current, nextAction, who, needsChildren } from '../domain/utils'
+import { Button, Field, Select, Input, KindIcon, Modal, Status } from '../components/ui'
 import * as I from '../icons'
 
 type Mode = NonNullable<ReturnType<typeof app>['action']>['mode']
 export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
   const w = useData(),
     pending = useApp((s) => s.pending)
-  const t = current(i)
+  const ticket = useApp((s) => s.action?.ticket)
+  const t = ticket ? i.tickets.find((x) => x.id === ticket) : current(i)
   const output = useApp((s) => s.action?.output)
   const action: Action | undefined =
     mode === 'reject'
@@ -18,7 +23,7 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
         ? '重新打开'
         : mode === 'pause'
           ? '搁置'
-          : nextAction(i)
+          : nextAction(i, t)
   const remind = mode === 'remind',
     back = mode === 'reject' || mode === 'reopen'
   const hoursEnabled = !remind && (action === '通过' || action === '完成')
@@ -30,32 +35,53 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
           ? (output ?? t?.output ?? '')
           : '',
     )
-  const index = t ? i.tickets.indexOf(t) : -1
-  const step =
+  const [supplement, accept] = useState<{ fields: FieldValues; ticketFields: FieldValues }>()
+  const required = mode === 'advance' && (i.kind === '任务' || i.kind === '缺陷')
+  const missing = required
+    ? customFields(w, i.kind, undefined, i.form).filter((f) => !!fieldError(w, f, i.fields?.[f.id]))
+    : []
+  const workMissing =
+    i.kind === '管线实例' && mode === 'advance' && hoursEnabled && t
+      ? (t.outputs || []).filter((f) => !!fieldError(w, f, t.fields?.[f.id]))
+      : required && t && hoursEnabled
+        ? customFields(w, '工单', t).filter((f) => !!fieldError(w, f, t.fields?.[f.id]))
+        : []
+  const previous = t ? priorTickets(i, t) : []
+  const [returnTo, target] = useState(previous[0]?.id || '')
+  const upcoming =
     mode === 'reject'
-      ? i.tickets[Math.max(0, index - 1)]
-      : hoursEnabled
-        ? i.tickets[index + 1]
+      ? previous.filter((p) => p.id === returnTo)
+      : hoursEnabled && t
+        ? afterSubmit(i, t)
         : action === '启动'
-          ? t
-          : undefined
+          ? runnable(i)
+          : []
+  const step = upcoming[0]
   const destination = step
-    ? step.name + ' · ' + who(w, step.owner)
-    : action === '提交修复'
-      ? '回归验证 · ' + who(w, i.qa)
-      : mode === 'reopen'
-        ? '缺陷处理 · ' + who(w, i.owner)
-        : hoursEnabled
-          ? i.kind + '完成'
-          : action === '验证通过'
-            ? '关闭缺陷'
-            : action === '结束处理'
-              ? '已处理'
-              : action === '搁置'
-                ? '暂时搁置'
-                : i.kind === '缺陷'
-                  ? '缺陷处理中'
-                  : '处理中'
+    ? upcoming.map((x) => x.name + ' · ' + who(w, x.owner)).join('、')
+    : mode === 'reject'
+      ? '当前工单重新办理'
+      : action === '完成任务'
+        ? '已完成'
+        : action === '启动' || action === '开始'
+          ? '进行中'
+          : action === '提交修复'
+            ? '回归验证 · ' + who(w, i.qa)
+            : mode === 'reopen'
+              ? '缺陷处理 · ' + who(w, i.owner)
+              : hoursEnabled
+                ? i.rules?.finish === false
+                  ? '等待手动完成任务'
+                  : i.kind + '完成'
+                : action === '验证通过'
+                  ? '关闭缺陷'
+                  : action === '结束处理'
+                    ? '已处理'
+                    : action === '搁置'
+                      ? '暂时搁置'
+                      : i.kind === '缺陷'
+                        ? '缺陷处理中'
+                        : '处理中'
   const title = remind
     ? '提醒办理'
     : mode === 'reject'
@@ -64,13 +90,15 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
         ? '重新打开缺陷'
         : mode === 'pause'
           ? '暂时搁置'
-          : action === '启动'
-            ? '启动' + i.kind
-            : action === '通过'
-              ? '审核通过'
-              : action === '完成'
-                ? '完成' + (i.kind === '管线实例' ? '阶段' : '工单')
-                : action || '状态已更新'
+          : action === '开始'
+            ? '开始工单'
+            : action === '启动'
+              ? '启动' + i.kind
+              : action === '通过'
+                ? '审核通过'
+                : action === '完成'
+                  ? '完成' + (i.kind === '管线实例' ? '阶段' : '工单')
+                  : action || '状态已更新'
   const label = remind
     ? '提醒内容'
     : back
@@ -86,7 +114,11 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
     hoursEnabled &&
     (!hours.trim() || Number(hours) % 0.5 !== 0 || Number(hours) < 0 || Number(hours) > 10000)
   const children = w.items.filter((x) => x.parent === i.id && x.status !== '已完成')
-  const blocked = hoursEnabled && !step && children.length > 0
+  const waiting = mode === 'advance' && action === '启动' ? blocking(w, i) : []
+  const blocked =
+    needsChildren(i) &&
+    ((hoursEnabled && !step && i.rules?.finish !== false) || action === '完成任务') &&
+    children.length > 0
   const close = () => app().handle()
   async function submit() {
     if (blocked || invalid || pending) return
@@ -101,6 +133,10 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
             type: 'advance',
             id: i.id,
             action: action!,
+            ticket,
+            returnTo: mode === 'reject' && returnTo ? returnTo : undefined,
+            forceStart: !!waiting.length,
+            ...supplement,
             note: note.trim(),
             hours: hoursEnabled ? Number(hours) : undefined,
           },
@@ -112,6 +148,54 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
       if (app().route.id === i.id && updated) app().detail(i.id, current(updated)?.id)
     }
   }
+  if (!supplement && (missing.length || workMissing.length) && action && !blocked)
+    return (
+      <MissingFields
+        action={action}
+        taskFields={missing}
+        workFields={workMissing}
+        close={close}
+        proceed={(fields, ticketFields) => accept({ fields, ticketFields })}
+      />
+    )
+  if (waiting.length)
+    return (
+      <Modal
+        title="任务启动提示"
+        onClose={close}
+        width={480}
+        className="task-prompt"
+        footer={
+          <>
+            <Button className="red" onClick={submit} busy={pending}>
+              仍要启动
+            </Button>
+            <span className="grow" />
+            <Button variant="primary" onClick={close}>
+              好的
+            </Button>
+          </>
+        }
+      >
+        <div className="dialog-body">
+          此任务存在以下未完成的前置任务，请先前往完成：
+          <div className="col g4">
+            {waiting.map((x) => (
+              <button
+                className="break"
+                key={x.id}
+                onClick={() => {
+                  close()
+                  app().detail(x.id)
+                }}
+              >
+                · {x.id} {x.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Modal>
+    )
   return (
     <Modal
       title={title}
@@ -152,6 +236,16 @@ export function ActionDialog({ issue: i, mode }: { issue: Issue; mode: Mode }) {
             )}
           </div>
         </div>
+        {mode === 'reject' && previous.length > 1 && (
+          <Field label="打回至" required>
+            <Select
+              label="打回至"
+              value={returnTo}
+              onChange={target}
+              options={previous.map((x) => ({ value: x.id, label: x.name + ' · ' + who(w, x.owner) }))}
+            />
+          </Field>
+        )}
         {blocked && (
           <div className="form-alert" role="alert">
             还有 {children.length} 个子任务未完成，请先处理子任务。

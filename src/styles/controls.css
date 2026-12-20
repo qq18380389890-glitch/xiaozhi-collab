@@ -1,0 +1,488 @@
+/* Shared form controls. Their surfaces stay in the viewport, even in a scrolling drawer. */
+.pick-box,
+.choice-text {
+  display: flex;
+  position: relative;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+.select-wrap .pick-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  color: var(--ink);
+  line-height: 20px;
+  padding: 0 30px 0 15px;
+  outline: none;
+}
+.pick-trigger.is-placeholder,
+.choice-text input::placeholder {
+  color: #b9bdca;
+}
+.pick-end,
+.choice-text button {
+  position: absolute;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #979bb2;
+}
+.pick-trigger[aria-expanded='true'] .pick-end > svg[weight='fill'],
+.select-wrap:not(.pick-many)[data-expanded='true'] .pick-end {
+  transform: rotate(180deg);
+}
+.pick-trigger[aria-expanded='true'],
+.date-range[data-open='true'],
+.select-wrap .pick-trigger:focus-visible {
+  border-color: var(--blue) !important;
+  box-shadow: none;
+}
+.pick-trigger[aria-expanded='false']:focus:not(:focus-visible) {
+  border-color: var(--line);
+  box-shadow: none;
+}
+.pick-tags {
+  position: absolute;
+  inset: 0 31px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  pointer-events: none;
+}
+.pick-tags .pick-chip,
+.pick-tags .chip {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 4px;
+  min-width: 0;
+  max-width: 126px;
+  background: var(--tag);
+  padding: 0 5px;
+  color: var(--secondary);
+}
+.pick-tags .chip {
+  flex: none;
+}
+.pick-chip button {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  color: #9298ab;
+  pointer-events: auto;
+}
+.pick-chip button:hover {
+  color: var(--ink);
+}
+.pick-many .pick-trigger:disabled {
+  background: var(--soft);
+}
+.pick-panel {
+  width: var(--radix-popover-trigger-width);
+  max-height: min(360px, var(--radix-popover-content-available-height, 75vh));
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 4px 18px #283d541c;
+  border-radius: 8px;
+}
+.pick-options {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding: 4px;
+}
+.pick-row,
+.pick-label,
+.pick-search,
+.pick-foot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.pick-row {
+  cursor: pointer;
+  gap: 8px;
+  padding: 0 10px;
+  min-height: 36px;
+  border-radius: 6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pick-row[aria-selected='true'] {
+  color: var(--blue);
+}
+.pick-row[aria-disabled='true'] {
+  color: #b7bbcb;
+  cursor: not-allowed;
+}
+.pick-row:not([aria-disabled='true']):is(:hover, .pick-active) {
+  background: var(--tag);
+}
+.pick-row > svg,
+.pick-trigger > svg {
+  flex: none;
+}
+.pick-row:has(.avatar) {
+  min-height: 42px;
+}
+.pick-row:has(.avatar) .ell {
+  color: var(--ink);
+}
+.pick-label {
+  margin: 4px 6px 0;
+  padding: 8px 4px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.pick-options > div:first-child .pick-label {
+  border-top: 0;
+  margin-top: 0;
+}
+.pick-empty {
+  text-align: center;
+  padding: 16px 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.choice-text input {
+  padding-right: 32px;
+}
+.choice-text button {
+  height: 100%;
+  width: 25px;
+  right: 4px;
+}
+.choice-text:focus-within input {
+  border-color: var(--blue);
+}
+.pick-search {
+  color: var(--muted);
+  margin: 0 6px 3px;
+  border-bottom: 1px solid var(--line);
+  gap: 6px;
+  height: 36px;
+}
+.pick-search input {
+  flex: 1;
+  height: 100%;
+  border: none;
+  min-width: 0;
+  color: var(--ink);
+  font: inherit;
+}
+.pick-foot {
+  padding: 9px 12px 5px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--blue);
+}
+.pick-foot button:first-child {
+  color: var(--secondary);
+}
+.pick-foot button:hover {
+  text-decoration: underline;
+}
+.date-range {
+  color: #9ba0b1;
+  cursor: pointer;
+  gap: 6px;
+}
+.date-range input {
+  width: 0;
+  min-width: 0;
+  cursor: pointer;
+  line-height: 28px;
+  padding: 0;
+  outline: none;
+}
+.date-range input:focus {
+  color: var(--blue);
+}
+.date-range > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #949ab2;
+}
+.date-single input {
+  text-align: left;
+}
+.date-range[data-disabled='true'] {
+  background: var(--soft);
+  cursor: not-allowed;
+}
+.date-range[data-disabled='true'] input {
+  cursor: not-allowed;
+}
+.cal-panel {
+  width: 326px;
+  padding: 0;
+  overflow: auto;
+  max-height: min(520px, var(--radix-popover-content-available-height, 80dvh));
+  color: #555867;
+}
+.cal-edits,
+.cal-nav,
+.cal-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.cal-edits {
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.cal-edits input {
+  min-width: 0;
+  height: 32px;
+  flex: 1;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cal-edits .cal-focus {
+  border-color: var(--blue);
+}
+.cal-nav {
+  padding: 10px 12px 6px;
+}
+.cal-nav strong {
+  flex: 1;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+}
+.cal-nav button {
+  display: grid;
+  place-items: center;
+  color: #9297a5;
+  width: 24px;
+  height: 28px;
+}
+.cal-nav button:hover {
+  color: var(--blue);
+}
+.cal-month {
+  padding: 0 14px 9px;
+}
+.cal-week,
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  align-items: center;
+  font-size: 12px;
+}
+.cal-week {
+  height: 38px;
+  color: var(--secondary);
+  border-bottom: 1px solid #ebeef4;
+  margin-bottom: 3px;
+}
+.cal-days button {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.cal-days button span {
+  line-height: 26px;
+  height: 26px;
+  width: 26px;
+  border-radius: 14px;
+}
+.cal-days .cal-out {
+  color: #c3c7d1;
+}
+.cal-days .cal-now {
+  color: var(--blue);
+  font-weight: 600;
+}
+.cal-days button:hover span,
+.cal-days .cal-band {
+  background: #eaf2ff;
+  color: var(--blue);
+}
+.cal-days button.cal-chosen span {
+  background: var(--blue);
+  color: white;
+}
+.cal-days button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 18px;
+}
+.cal-foot {
+  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+  gap: 12px;
+  color: var(--blue);
+  font-size: 13px;
+}
+.cal-foot .btn-plain {
+  color: var(--ink);
+}
+.cal-error {
+  font-size: 12px;
+  padding: 6px 12px 10px;
+  color: var(--danger);
+}
+.check input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #a6aac0;
+  border-radius: 1px;
+  background: white;
+}
+.check input:enabled:hover {
+  border-color: var(--blue);
+}
+.check input:is(:checked, :indeterminate) {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+.check input:checked:before {
+  content: '';
+  width: 4px;
+  height: 7px;
+  border: solid white;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(43deg);
+}
+.check input:indeterminate:before {
+  content: '';
+  width: 8px;
+  height: 0;
+  border: 0;
+  border-top: 1px solid white;
+  transform: none;
+}
+.check input:disabled {
+  background-color: #e4e6ee;
+  border-color: #d0d3df;
+}
+.check:has(input:disabled) {
+  color: #a2a6b8;
+  cursor: not-allowed;
+}
+.empty-art {
+  width: 92px;
+  height: 76px;
+  display: block;
+  background: url(./empty.png) center/contain no-repeat;
+  mix-blend-mode: multiply;
+  flex: none;
+}
+.empty-art.complete-art {
+  width: 96px;
+  height: 124px;
+  background-image: url(./complete.png);
+}
+.tabs-segment button:hover,
+.tabs-small button:hover {
+  background: white;
+}
+.hours-btn.muted svg {
+  opacity: 1;
+  color: var(--muted);
+}
+.hours-btn.muted:hover svg {
+  color: var(--blue);
+}
+@media (max-height: 540px) {
+  .cal-days button {
+    height: 29px;
+  }
+  .cal-nav {
+    padding-block: 4px;
+  }
+  .cal-week {
+    height: 28px;
+  }
+}
+@media (max-width: 720px) {
+  .date-range input {
+    font-size: 12px;
+  }
+  .date-range {
+    gap: 4px;
+  }
+  .pick-tags .pick-chip:nth-child(2) {
+    max-width: 36%;
+  }
+  .pick-panel {
+    max-height: min(45dvh, var(--radix-popover-content-available-height, 75vh));
+  }
+}
+@media (forced-colors: active) {
+  .check input {
+    appearance: auto;
+  }
+  .pick-row[aria-selected='true'] {
+    outline: 1px solid Highlight;
+  }
+}
+.help-tip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2500;
+  max-width: min(380px, 95vw);
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: #333;
+  color: #fff;
+  box-shadow: 0 2px 8px #2029420a;
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.help-tip > span {
+  max-height: min(45vh, 200px);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 10;
+  overflow: hidden;
+}
+.help-tip:after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 4px);
+  left: calc(var(--tip-center) - 4px);
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: inherit;
+}
+.help-tip[data-side='bottom']:after {
+  top: -4px;
+}
+.cal-edits .select-wrap {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+.cal-edits .pick-trigger {
+  height: 32px;
+  font-size: 13px;
+}

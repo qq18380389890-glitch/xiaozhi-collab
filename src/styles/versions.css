@@ -383,7 +383,12 @@
     grid-template-rows: 1.28fr 1fr;
   }
   .circle-stat {
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  .circle-stat .legend.center {
+    margin-top: auto;
+    padding-bottom: 4px;
   }
   .circle-stat .legend {
     margin-top: 0;
@@ -677,5 +682,234 @@
   }
   .short-date {
     display: inline;
+  }
+}
+.version-basics .owner-line,
+.version-basics .meta-line {
+  text-align: left;
+  width: 100%;
+}
+.version-basics .owner-line > span:last-child {
+  min-width: 0;
+}
+.version-basics .owner-line .ell {
+  display: block;
+}
+.version-basics :is(.owner-line, .meta-line > div):hover {
+  background: var(--hover);
+}
+.version-basics .meta-line > div {
+  min-width: 0;
+}
+.version-basics .meta-line > div > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.owner-choices.popover {
+  min-width: 168px;
+  padding: 0;
+  max-width: calc(100vw - 16px);
+}
+.owner-choices > div {
+  max-height: 240px;
+}
+.owner-choices button {
+  width: 100%;
+  height: 40px;
+  padding-inline: 16px;
+}
+.owner-choices button:hover {
+  background: var(--hover);
+}
+.milestone-card .section-label .icon-button {
+  opacity: 0;
+}
+.milestone-card:hover .section-label .icon-button,
+.milestone-card:focus-within .section-label .icon-button {
+  opacity: 1;
+}
+.milestone .short-date {
+  white-space: pre-line;
+}
+.branch-row .status {
+  min-width: 0;
+  max-width: calc(50% - 5px);
+}
+.branch-row .status:hover {
+  box-shadow: 0 0 0 2px var(--hover);
+}
+@media (min-width: 1551px) {
+  .version-panel {
+    padding: 0 24px 24px;
+  }
+  .version-bar {
+    margin-inline: -24px;
+    padding-inline: 23px;
+  }
+  .overview {
+    padding-top: 24px;
+  }
+  .version-summary {
+    grid-template-columns: minmax(295px, 23.85%) 1fr;
+    min-height: 250px;
+  }
+  .version-basics .owner-line {
+    height: 61px;
+  }
+  .version-desc {
+    padding-top: 8px;
+    padding-bottom: 14px;
+  }
+  .milestone-content {
+    padding-inline: 3%;
+  }
+  .milestone strong {
+    font-size: 14px;
+  }
+  .milestone-actions {
+    padding-inline: 6% 9%;
+  }
+  .milestone-actions .chip {
+    height: 28px;
+  }
+  .branch-row {
+    justify-content: space-between;
+    padding-inline: 33.5% 11.4%;
+    gap: 12px;
+  }
+  .branch-row .status {
+    padding-inline: 12px;
+  }
+  .stat-table > .number-stat {
+    padding: 16px 22px 22px;
+  }
+  .circle-stat .legend {
+    font-size: 14px;
+  }
+  .late-report {
+    --labels: 170px;
+  }
+  .late-chart {
+    margin: 0 92px 26px 0;
+  }
+  .stat-box strong {
+    font-size: 30px;
+  }
+}
+@media (hover: none), (max-width: 1090px) {
+  .milestone-card .section-label .icon-button {
+    opacity: 1;
+  }
+}
+@media (max-width: 720px) {
+  .version-actions .btn:first-child {
+    display: inline-flex;
+  }
+  .version-bar {
+    row-gap: 5px;
+  }
+  .version-bar > strong {
+    max-width: 29%;
+  }
+}
+.version-scope {
+  min-height: 0;
+  gap: 14px;
+  padding-top: 16px;
+}
+.scope-tools {
+  gap: 12px;
+}
+.scope-tools .tabs-segment {
+  padding: 4px;
+}
+.scope-tools .tabs-segment button {
+  width: 82px;
+  height: 36px;
+}
+.scope-tools .search {
+  width: 288px;
+  max-width: 100%;
+}
+.version-scope .grid td .ell {
+  max-width: 100%;
+  display: block;
+}
+.version-scope .grid .cell-title .blue:hover {
+  text-decoration: underline;
+}
+.version-activity.dialog.drawer {
+  top: 100px;
+  height: calc(100dvh - 100px);
+  box-shadow: -4px 0 18px #364b6812;
+  border-left: 1px solid var(--line);
+}
+.drawer-overlay:has(+ .version-activity) {
+  background: transparent;
+}
+.version-activity .dialog-head {
+  padding: 0 16px;
+  height: 62px;
+}
+.version-activity .activity-filters {
+  padding: 16px;
+}
+.activity-filters .select-wrap {
+  width: max-content;
+  min-width: 100px;
+  max-width: 45%;
+}
+.activity-filters .select-wrap:first-child {
+  min-width: 85px;
+}
+.activity-timeline {
+  padding: 0 16px 24px;
+}
+.version-event {
+  align-items: flex-start;
+  padding: 10px 0;
+  gap: 6px;
+}
+.version-event > .center {
+  width: 28px;
+  height: 28px;
+  background: var(--tag);
+  border-radius: 50%;
+  color: var(--muted);
+  flex: none;
+}
+.version-event > .col {
+  min-width: 0;
+  line-height: 1.6;
+}
+.version-event button:hover {
+  color: var(--blue);
+}
+.version-event .vline {
+  height: 12px;
+}
+@media (max-width: 930px) {
+  .version-activity.dialog.drawer {
+    height: 100dvh;
+    top: 0;
+  }
+}
+@media (max-width: 720px) {
+  .scope-tools {
+    gap: 8px;
+  }
+  .scope-tools .vline {
+    display: none;
+  }
+  .scope-tools .search {
+    order: 1;
+    width: 100%;
+  }
+  .scope-tools .tabs-segment button {
+    width: 54px;
+    height: 30px;
   }
 }

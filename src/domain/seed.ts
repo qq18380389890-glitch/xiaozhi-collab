@@ -1,4 +1,16 @@
-import type { Workspace, Issue, Version, Pipeline, Member, State, Ticket, Config } from './types'
+import { commentExamples } from './examples'
+import { defaultReport } from './versions'
+import type {
+  Workspace,
+  Issue,
+  Version,
+  Pipeline,
+  Member,
+  State,
+  Ticket,
+  Config,
+  FormDef,
+} from './types'
 import { me, permNames } from './types'
 import { addDays, today, diffDays, total } from './utils'
 
@@ -17,11 +29,31 @@ export function makeTickets(steps: string[], owner: string, start: string, end: 
     end: addDays(Math.ceil(((j + 1) * length) / steps.length) - 1, start),
   }))
 }
+const form = (id: string, name: string, target: '任务' | '工单'): FormDef => ({
+  id,
+  name,
+  category: '字段管理',
+  active: true,
+  description: '',
+  options: [],
+  required: false,
+  field: { target, kind: '单行文本' },
+})
 export function templatePipeline(art = false): Pipeline {
   const stages = ['需求确认', '方案设计', '制作与开发', '联调验收', '上线发布'].map((name, s) => ({
     name,
     days: [2, 3, 6, 3, 2][s],
     milestone: ['立项', '方案评审', '提测', '封版', '发布'][s],
+    id: 'stage' + s,
+    ...(s === 0
+      ? {
+          gate: {
+            days: 0,
+            outputs: [form('decision', '立项意见', '工单')],
+            inputs: [{ node: 'step0', field: 'brief' }],
+          },
+        }
+      : {}),
   }))
   const specs: [string, string, number, number, number, string][] = [
     ['需求分析', '策划', 0, 2, 0, 'u4'],
@@ -38,7 +70,7 @@ export function templatePipeline(art = false): Pipeline {
     ['用例编写', '测试', 2, 3, 1, 'u5'],
     ['功能验收', '策划', 3, 1, 2, 'u4'],
     ['UI 验收', '设计', 3, 1, 1, 'u1'],
-    ['问题修复', '研发', 3, 2, 1, 'u2'],
+    ['问题修复', '研发', 3, 3, 0, 'u2'],
     ['回归验证', '测试', 3, 2, 0, 'u5'],
     ['发布公告', '策划', 4, 1, 0, 'u4'],
     ['生产发布', '研发', 4, 1, 0, 'u6'],
@@ -46,8 +78,24 @@ export function templatePipeline(art = false): Pipeline {
   ]
   return {
     name: art ? '美术资产管线' : '小智任务管线',
+    folder: art ? '项目研发/美术资产/角色设计' : '项目研发/产品与设计/功能迭代',
+    templateId: art ? 'p1' : 'p0',
+    managers: [me],
+    pms: ['u4'],
     stages,
-    steps: specs.map(([name, role, stage, days, offset, owner]) => ({
+    steps: specs.map(([name, role, stage, days, offset, owner], k) => ({
+      id: 'step' + k,
+      ...(k === 0
+        ? { outputs: [form('brief', '需求摘要', '任务'), form('scope', '验收范围', '任务')] }
+        : {}),
+      ...(k === 4
+        ? {
+            inputs: [
+              { node: 'step0', field: 'scope' },
+              { node: 'stage0', field: 'decision' },
+            ],
+          }
+        : {}),
       name,
       role,
       stage,
@@ -74,6 +122,16 @@ export function seed(anchor = today()): Workspace {
     ([name, group, dept, role], j) =>
       ({ id: 'u' + (j + 1), name, group, dept, role, avatar: j }) as Member,
   )
+  members[0].roles = ['管理员', '项目负责人', '成员']
+  members[0].teams = ['体验设计', '产品策划', '客户端', '质量保障', '角色美术']
+  members[1].teams = ['客户端', '质量保障']
+  members[2].teams = ['体验设计', '角色美术']
+  members[3].roles = ['项目负责人', '成员']
+  members[4].roles = ['成员', '项目负责人']
+  members[5].teams = ['服务端', '客户端', '质量保障']
+  members[0].leave = [d(3)]
+  members[2].leave = [d(-3), d(4)]
+  members[5].leave = [d(1)]
   const versions: Version[] = [
     {
       id: 'v1',
@@ -88,6 +146,11 @@ export function seed(anchor = today()): Workspace {
       lockOut: false,
       status: '进行中',
       branch: 'Weekly',
+      actualStart: d(-14) + ' 09:00',
+      afterBranch: 'Milestone',
+      lockInAt: d(1) + ' 18:00',
+      lockOutAt: d(2) + ' 18:00',
+      sealAt: d(4) + ' 15:00',
     },
     {
       id: 'v2',
@@ -102,6 +165,7 @@ export function seed(anchor = today()): Workspace {
       lockOut: false,
       status: '进行中',
       branch: 'Character',
+      actualStart: d(-8) + ' 09:00',
     },
     {
       id: 'v3',
@@ -130,6 +194,10 @@ export function seed(anchor = today()): Workspace {
       lockOut: true,
       status: '已完成',
       branch: 'Release',
+      actualStart: d(-46) + ' 09:00',
+      actualEnd: d(-22) + ' 17:30',
+      inSince: d(-26) + ' 09:00',
+      outSince: d(-26) + ' 12:00',
       sealedAt: d(-25),
       frozen: { total: 2, done: 2, openLate: 0, finishedLate: 0 },
     },
@@ -208,11 +276,39 @@ export function seed(anchor = today()): Workspace {
   })
   // The sample handoff moves from development to design, release coordination and testing.
   first.tickets[0].owner = 'u2'
+  first.tickets[1].end = anchor
   first.tickets[2].owner = first.pm
   first.tickets[3].owner = first.qa
-  create('T32932', '版本管理 · 批量变更交互走查', me, '待启动', 0, 4, {
+  const walkthrough = create('T32932', '版本管理 · 批量变更交互走查', me, '待启动', 0, 4, {
     description: '核对变更预览、锁定版本提示与提交结果，确认窄屏下仍可操作。',
   })
+  walkthrough.tickets[0].end = d(1)
+  walkthrough.tickets[1].start = d(1)
+  const [dev, design, release, verify] = walkthrough.tickets
+  dev.outputs = [
+    form('build', '构建编号', '工单'),
+    {
+      ...form('compatible', '已核对小屏布局', '工单'),
+      field: { target: '工单', kind: 'CheckBox', defaultValue: '0' },
+    },
+  ]
+  dev.fields = { compatible: '0' }
+  design.inputs = [
+    { node: dev.id, field: 'build' },
+    { node: dev.id, field: 'compatible' },
+  ]
+  design.outputs = [
+    { ...form('verdict', '验收意见', '工单'), field: { target: '工单', kind: '富文本' } },
+  ]
+  release.inputs = [
+    { node: dev.id, field: 'build' },
+    { node: design.id, field: 'verdict' },
+  ]
+  release.outputs = [form('branch', '提交分支', '工单')]
+  verify.inputs = [
+    { node: release.id, field: 'branch' },
+    { node: design.id, field: 'verdict' },
+  ]
   const titles = [
     '人力板块数据筛选规则变更',
     '排期拖动时自动校验时间冲突',
@@ -271,6 +367,126 @@ export function seed(anchor = today()): Workspace {
         finished: status === '已完成' ? d(Math.min(-1, offsets[j] + (j % 3 ? 2 : 5))) : undefined,
       },
     )
+    if (j === 3) {
+      t.tickets = []
+      t.mode = '任务集'
+      t.planned = 64
+      t.actual = 0
+      t.childProgress = 0
+    }
+    if (j === 2) {
+      const [first, a, b, last] = t.tickets
+      first.after = []
+      first.finished = first.end < anchor ? first.end : anchor
+      first.began = first.start
+      first.actual = 7
+      Object.assign(a, {
+        name: '交互评审',
+        check: true,
+        after: [first.id],
+        began: anchor,
+        finished: undefined,
+        owner: 'u1',
+        actual: 0,
+      })
+      Object.assign(b, {
+        name: '视觉验收',
+        check: true,
+        after: [first.id],
+        began: anchor,
+        finished: undefined,
+        owner: 'u3',
+        actual: 0,
+      })
+      Object.assign(last, {
+        name: '验收汇总',
+        check: false,
+        after: [a.id, b.id],
+        began: undefined,
+        finished: undefined,
+        actual: 0,
+        inputs: [
+          { node: a.id, field: 'output' },
+          { node: b.id, field: 'output' },
+        ],
+      })
+      t.status = '进行中'
+      t.actual = 7
+      Object.assign(a, { start: d(-2), end: d(1), planned: 12 })
+      last.planned = 4
+      t.began = first.start
+    }
+    // These completed tasks share a reviewer. Keep the four tickets at 32 hours in total.
+    const reviewPlans: Record<number, [number, number, number[]]> = {
+      9: [-5, -2, [8, 16, 4, 4]],
+      10: [-3, -2, [11, 5, 8, 8]],
+      11: [-4, -3, [9, 7, 8, 8]],
+    }
+    if (reviewPlans[j]) {
+      const [begin, end, planned] = reviewPlans[j]
+      t.tickets.forEach((ticket, k) => {
+        ticket.planned = planned[k]
+      })
+      Object.assign(t.tickets[1], {
+        owner: me,
+        start: d(begin),
+        began: d(begin),
+        end: d(end),
+        finished: d(end),
+      })
+      for (const ticket of t.tickets.slice(2)) {
+        if (ticket.start < d(end)) ticket.start = d(end)
+        if (ticket.end < ticket.start) ticket.end = ticket.start
+        ticket.began = ticket.start
+        ticket.finished = ticket.end
+      }
+      t.finished = t.end = t.tickets.at(-1)!.end
+    }
+    // A four-way review joins at one approval. Each review has its own dates and output.
+    if (j === 8) {
+      const names = [
+        '确认进度口径',
+        '交互走查',
+        '前端状态同步',
+        '测试用例评审',
+        '版本数据核对',
+        '联调验收',
+      ]
+      const nodes = makeTickets(names, t.owner, t.start, t.end)
+      const ids = nodes.map((_, k) => 'W' + (31100 + k))
+      const owners = ['u4', 'u3', 'u2', 'u5', 'u6', 'u4']
+      const plans = [4, 6, 8, 4, 4, 6]
+      t.tickets = nodes.map((node, k) => ({
+        ...node,
+        id: ids[k],
+        owner: owners[k],
+        planned: plans[k],
+        after: k === 0 ? [] : k === 5 ? ids.slice(1, 5) : [ids[0]],
+        start: k === 0 ? t.start : k === 5 ? d(2) : anchor,
+        end: k === 0 ? t.start : k === 5 ? t.end : d(1),
+        began: k === 5 ? undefined : k === 0 ? t.start : anchor,
+        finished: [0, 1, 3].includes(k) ? (k === 0 ? t.start : anchor) : undefined,
+        actual: [3, 4, 0, 4, 0, 0][k],
+        output: [
+          '验收通过时更新里程碑进度。',
+          '已核对工作台和任务详情的进度显示。',
+          '',
+          '已覆盖完成、退回与重新提交三条路径。',
+          '',
+          '',
+        ][k],
+        inputs: k === 5 ? ids.slice(1, 5).map((node) => ({ node, field: 'output' })) : undefined,
+      }))
+      t.actual = total(t.tickets, 'actual')
+      t.predecessors = ['T101358']
+      t.linked.push('T101366')
+      items.find((x) => x.id === 'T101366')!.linked.push(t.id)
+    }
+    if (j === 11 || j === 12) t.parent = 'T101360'
+    if (j === 5) t.predecessors = ['T101364']
+    if (j === 4) t.predecessors = ['T101367']
+    if (j === 1) t.tickets[1].requiredFields = ['qaText', 'qaDates', 'qaSummary', 'qaConfirm']
+    if ([4, 5, 7, 22, 24].includes(j) && t.status === '待启动') t.tickets.at(-1)!.unscheduled = true
     if (t.type === '美术资产任务')
       t.tickets.forEach((p, k) => {
         p.name = artSteps[k]
@@ -280,7 +496,7 @@ export function seed(anchor = today()): Workspace {
   const bugs = [
     '人力板块筛选后统计值未更新',
     '切换负责人后排期未同步',
-    '批量变更弹窗在小屏下遮挡按钮',
+    '移动端适配反馈汇总',
     '工单进度与任务详情不一致',
     '新增角色后权限列表未刷新',
     '回归验证结果未写入动态',
@@ -307,6 +523,11 @@ export function seed(anchor = today()): Workspace {
       priority: j === 3 ? 'P0' : j % 2 ? 'P1' : 'P2',
       severity: j % 5 ? '一般' : '严重',
       frequency: j % 3 ? '偶现' : '必定复现',
+      rejection:
+        j === 1
+          ? '首次验证未通过。更换负责人后，任务详情已经更新，但人力视图中原负责人的工时占用没有释放。请同时核对个人排期和团队排期。'
+          : undefined,
+      resultNote: j === 0 ? '已修正切换人员后的统计逻辑，请验证工时合计是否同步更新。' : undefined,
       resolution: status === '回归验证中' || status === '关闭' ? '修复完成' : '',
       qa: j === 0 ? me : 'u5',
       following: j % 5 === 0,
@@ -316,6 +537,39 @@ export function seed(anchor = today()): Workspace {
           ? '在人员排期中筛选设计组，再切换到测试组。实际列表已刷新，但工时合计仍显示上一组的数据。预期人员与工时同步更新。'
           : '在测试环境复现「' + title + '」。请核对触发条件、修复结果及相关模块影响。',
     })
+    if (j === 5) {
+      // Imported defect awaiting its initial triage and scheduling.
+      i.description = ''
+      i.linked = []
+      i.version = ''
+      i.unscheduled = true
+      delete i.began
+      return
+    }
+    if (j === 2) {
+      i.type = '缺陷集'
+      i.defectCursor = 1
+      i.description = '汇总设计走查中发现的适配问题，审核通过后，由对应模块处理。'
+      i.reviews = [
+        '批量变更弹窗在小屏下遮挡按钮',
+        '长名称在任务表格中换行',
+        '窄屏保留当前所在的标签',
+        '返回页面时定位到上次选中项',
+      ].map((name, k) => ({
+        id: 'r' + k,
+        name,
+        owner: ['u2', 'u3', 'u6', 'u2'][k],
+        qa: 'u5',
+        description: [
+          '小屏设备上确认操作不可见。',
+          '任务名较长时希望增加第二行。',
+          '横向滚动时标签栏需要保留当前标签。',
+          '父级页面已记录滚动位置。',
+        ][k],
+        result: (['审核通过', '暂不修复', '无需修复', '重复反馈'] as const)[k],
+        note: ['本周修复', '待产品确认', '已支持', '与已有反馈一致'][k],
+      }))
+    }
     linked.linked.push(i.id)
   })
   ;[
@@ -340,6 +594,7 @@ export function seed(anchor = today()): Workspace {
     let cursor = offset
     tickets.forEach((t, p) => {
       t.id = 'W' + (42000 + j * 10 + p)
+      if (pipeline.stages[p].gate?.outputs) t.outputs = pipeline.stages[p].gate?.outputs
       t.start = d(cursor)
       cursor += pipeline.stages[p].days
       t.end = d(cursor - 1)
@@ -349,7 +604,7 @@ export function seed(anchor = today()): Workspace {
         t.actual = 8
       }
     })
-    create(
+    const instance = create(
       'R' + (10702 - j),
       title,
       j < 2 ? me : 'u4',
@@ -366,6 +621,18 @@ export function seed(anchor = today()): Workspace {
         following: j === 1 || j === 3,
       },
     )
+    if (j === 0) {
+      const task = items.find((i) => i.id === 'T101368')!
+      pipeline.steps[9] = {
+        ...pipeline.steps[9],
+        taskId: task.id,
+        name: task.title,
+        owner: task.owner,
+        days: 3,
+      }
+      instance.linked.push(task.id)
+      task.linked.push(instance.id)
+    }
   })
   create('F10652', '工时填写支持半小时粒度', me, '待处理', -1, 4, {
     description: '当前工时只能按整数填写，希望增加半小时选项。',
@@ -411,10 +678,60 @@ export function seed(anchor = today()): Workspace {
       required: false,
     },
     {
+      id: 'qaText',
+      name: '验收范围',
+      category: '字段管理',
+      options: [],
+      description: '',
+      required: false,
+      active: true,
+      field: { kind: '单行文本', target: '工单' },
+    },
+    {
+      id: 'qaDates',
+      name: '验收时间',
+      category: '字段管理',
+      options: [],
+      description: '',
+      required: false,
+      active: true,
+      field: { kind: '日期区间', target: '工单' },
+    },
+    {
+      id: 'qaSummary',
+      name: '验收记录',
+      category: '字段管理',
+      options: [],
+      description: '',
+      required: false,
+      active: true,
+      field: { kind: '富文本', target: '工单' },
+    },
+    {
+      id: 'qaConfirm',
+      name: '已核对排期冲突',
+      category: '字段管理',
+      options: [],
+      description: '',
+      required: false,
+      active: true,
+      field: { kind: 'CheckBox', target: '工单' },
+    },
+    {
+      id: 'vt2',
+      category: '版本模版配置',
+      name: '版本范围变更简报',
+      description:
+        '$版本名称$ · 范围变更\n锁定后移入 $锁定后移入任务数$ 项，移入率 $移入率$。\n锁定后移出 $锁定后移出任务数$ 项，移出率 $移出率$。\n当前范围共 $全部任务$ 项任务。',
+      options: [],
+      active: true,
+      required: false,
+    },
+    {
       id: 'vt1',
       category: '版本模版配置',
       name: '常规迭代',
-      description: '两周版本周期',
+      description: defaultReport,
       options: ['Weekly', 'Milestone'],
       active: true,
       required: false,
@@ -425,16 +742,71 @@ export function seed(anchor = today()): Workspace {
     nextId: 102400,
     items,
     members,
+    userGroups: [...new Set(members.map((m) => m.dept))],
     versions,
     configs,
     views: [],
     permissions: {
       管理员: [...permNames],
-      项目负责人: permNames.slice(0, 7),
-      成员: permNames.slice(0, 5),
+      项目负责人: permNames.filter(
+        (v) => !['管理权限', '修改项目设置', '管理成员', '删除任务', '删除缺陷', '管理模版'].includes(v),
+      ),
+      成员: [
+        ...permNames.slice(0, 5),
+        '启动/完成工单',
+        '填写工单输出',
+        '新建缺陷',
+        '回归验证',
+        '查看排期',
+        '编辑任务描述',
+        '添加子任务',
+      ],
       访客: [permNames[0]],
     },
     logs: [
+      {
+        id: 'r-comment',
+        target: 'R10702',
+        actor: 'u2',
+        action: 'comment',
+        at: d(-1) + 'T08:10:00Z',
+        text: '已修复排期筛选后工时未更新的问题，待测试同学回归验证。',
+      },
+      {
+        id: 'r-dispatch',
+        target: 'R10702',
+        actor: 'u1',
+        action: 'update',
+        at: d(-4) + 'T02:15:00Z',
+        text: '下发「人力板块数据筛选规则变更」至 陈屿 · T101368',
+      },
+      {
+        id: 'r-start',
+        target: 'R10702',
+        actor: 'u4',
+        action: 'update',
+        at: d(-9) + 'T01:00:00Z',
+        text: '启动管线实例，进入需求确认阶段',
+      },
+      ...[
+        ['T32932', 'u4', '纳入批量变更功能验收'],
+        ['B100339', 'u5', '排期数据修复需跟随本期发布'],
+        ['B100338', 'u2', '排期修复同步验证'],
+        ['B100337', 'u4', '合并适配意见'],
+        ['B100336', 'u5', '跟进工单进度差异'],
+        ['B100335', 'u4', '与角色权限配置一起发布'],
+        ['T101366', 'u2', '增加工单进度验证'],
+      ].map(([target, actor, reason], k) => ({
+        id: 'ls-extra-' + k,
+        target,
+        actor,
+        at: d(-1 - k) + 'T09:00:00Z',
+        text: '从「待规划」移至「用户反馈跟进」，' + reason,
+        action: 'scope' as const,
+        from: '',
+        to: 'v1',
+        reason,
+      })),
       {
         id: 'ls3',
         target: 'T101365',
@@ -466,11 +838,21 @@ export function seed(anchor = today()): Workspace {
         to: 'v1',
       },
       {
+        id: 'l3',
+        target: 'B100338',
+        actor: 'u5',
+        at: d(-1) + 'T08:45:00Z',
+        text: '复现时先切换负责人，再回到原工单。请同时检查排期是否同步，以下 6 个附件是否保留原有顺序。',
+        attachments: commentExamples.map((file) => ({ ...file })),
+        action: 'comment',
+      },
+      {
         id: 'l2',
         target: first.id,
         actor: 'u2',
         at: d(-1) + 'T08:23:00Z',
-        text: '前端开发已完成，请检查必填项提示和异常反馈。',
+        text: '前端开发已完成，请检查必填项提示和异常反馈。附上验收清单和五张用于测试预览的图片。',
+        attachments: commentExamples.map((file) => ({ ...file })),
         action: 'comment',
       },
       {

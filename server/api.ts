@@ -2,6 +2,7 @@ import type { Workspace } from '../src/domain/types'
 import { seed } from '../src/domain/seed'
 import { businessDay } from '../src/domain/utils'
 import { RuleError } from '../src/domain/validate'
+import { projectMinute, synchronizeVersions } from '../src/domain/versions'
 import { applyCommand } from '../src/domain/commands'
 import { body } from './validation'
 export type Storage = {
@@ -32,7 +33,8 @@ export async function handleAPI(request: Request, store: Storage, ms = Date.now(
     const sid = Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, '0')).join('')
     const anchor = businessDay(ms)
     const w = (await store.read(sid, ms)) ?? seed(anchor)
-    if (request.method === 'GET') return respond({ workspace: w })
+    if (request.method === 'GET')
+      return respond({ workspace: synchronizeVersions(w, projectMinute(ms)) })
     if (!request.headers.get('Content-Type')?.includes('application/json'))
       return respond({ message: '仅支持 JSON 格式' }, 415)
     const tooLarge = () => respond({ message: '请求过大，请减少本次修改内容' }, 413)

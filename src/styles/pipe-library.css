@@ -1,0 +1,238 @@
+.panel.settings-content:has(.pipe-library) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.pipe-library {
+  display: flex;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.pipe-library aside {
+  background: white;
+  border-radius: 8px;
+  flex: 0 0 200px;
+  padding: 16px 11px;
+  border: 1px solid var(--line);
+  overflow: auto;
+  min-width: 0;
+}
+.pipe-library .search-box {
+  height: 36px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+.pipe-library .between {
+  font-size: 12px;
+  padding-left: 4px;
+  height: 32px;
+  margin-bottom: 4px;
+}
+.pipe-lib-row {
+  height: 32px;
+  border-radius: 5px;
+  padding: 0 4px;
+  position: relative;
+}
+.pipe-lib-row:is(:hover, .chosen, :focus-within) {
+  background: var(--hover);
+  color: var(--blue);
+}
+.pipe-lib-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 12px;
+}
+.pipe-lib-row > button.icon-button {
+  opacity: 0;
+  position: absolute;
+  right: 0;
+}
+.pipe-lib-row:is(:hover, :focus-within, :has([data-state='open'])) {
+  padding-right: 25px;
+}
+.pipe-lib-row:is(:hover, :focus-within, :has([data-state='open'])) > button.icon-button {
+  opacity: 1;
+}
+.pipe-symbol {
+  width: 16px;
+  height: 16px;
+  color: white;
+  border-radius: 4px;
+  background: #946aff;
+  flex: none;
+}
+.pipe-unpublished {
+  padding: 12px 4px 4px;
+  margin: 12px 0 4px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.pipe-preview {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+}
+.pipe-preview .pipe-edit {
+  position: absolute;
+  z-index: 1;
+  right: 16px;
+  bottom: 16px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 14px #44547b16;
+  opacity: 0;
+}
+.pipe-preview:is(:hover, :focus-within) .pipe-edit {
+  opacity: 1;
+}
+.bp-studio.studio-page {
+  padding: 16px 24px 16px 24px;
+}
+.bp-studio .studio-basics {
+  gap: 32px;
+}
+.bp-studio .field-label {
+  min-height: 22px;
+}
+.bp-folder-button {
+  height: 36px;
+  padding: 0 12px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+  width: 100%;
+}
+.bp-folder-button:hover,
+.bp-folder-button:focus-visible,
+.bp-folder-button[aria-expanded='true'] {
+  border-color: var(--blue);
+}
+.invalid .bp-folder-button {
+  border-color: var(--danger);
+}
+.dialog.bp-folders {
+  height: 512px;
+}
+.bp-folders .dialog-body {
+  flex: 1;
+  padding-top: 8px;
+}
+.bp-folder {
+  height: 32px;
+  font-size: 12px;
+  gap: 2px;
+  border-radius: 6px;
+  padding-right: 16px;
+}
+.bp-folder > button {
+  height: 100%;
+}
+.bp-folder > button:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.bp-folder > :first-child {
+  width: 16px;
+  flex: none;
+}
+.bp-folder:hover {
+  background: #f1f2f6;
+}
+.bp-folder.chosen {
+  outline: 1px solid var(--blue);
+}
+.bp-issue-count {
+  height: 28px;
+  background: #ffeff0;
+  color: #fa2b46;
+  padding-inline: 7px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.bp-issue-count[data-state='open'] svg {
+  transform: rotate(180deg);
+}
+.bp-issues.popover {
+  padding: 12px 15px;
+  translate: min(102px, calc(100vw - 380px)) 7px;
+  max-height: min(400px, var(--radix-popover-content-available-height));
+  overflow: auto;
+}
+.bp-issues section {
+  background: #f0f2f5;
+  border-radius: 8px;
+  padding: 10px 12px 16px;
+  margin-top: 12px;
+}
+.bp-issues section > .row {
+  background: white;
+  border-radius: 6px;
+  padding: 5px 12px;
+  gap: 7px;
+  align-items: flex-start;
+}
+.bp-issues button {
+  text-align: left;
+  line-height: 22px;
+}
+.bp-issues button:hover {
+  color: var(--blue);
+}
+.bp-issues .blue {
+  flex: none;
+}
+@media (max-width: 1030px) {
+  .bp-issues.popover {
+    translate: 0 6px;
+  }
+}
+@media (max-width: 1015px) and (min-width: 851px) {
+  .bp-issue-count span {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .pipe-lib-row > button.icon-button,
+  .pipe-preview .pipe-edit {
+    opacity: 1;
+  }
+  .pipe-lib-row {
+    padding-right: 25px;
+  }
+}
+@media (max-width: 720px) {
+  .pipe-library {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pipe-library aside {
+    padding: 8px 10px;
+    flex: 0 0 164px;
+  }
+  .pipe-library .search-box {
+    margin: 0;
+  }
+  .pipe-preview {
+    min-height: 0;
+  }
+  .bp-studio.studio-page {
+    padding: 10px;
+  }
+  .bp-issue-count span {
+    display: none;
+  }
+  .bp-studio .studio-basics {
+    gap: 20px;
+  }
+}
+.bp-studio.bp-page-1 {
+  padding-top: 15px;
+}
+.template-studio:has(.bp-studio) .studio-nav button.selected {
+  color: var(--ink);
+}
