@@ -320,12 +320,29 @@ function Display({ edit, children }: { edit: Edit; children: ReactNode }) {
     return !entries.length ? (
       ''
     ) : (
-      <span className="tag-strip" data-tip={displayField(w, f, value)}>
-        <span className="cell-tag">
-          {people && <Avatar id={entries[0]} size={22} />}
-          <span className="ell">{people ? who(w, entries[0]) : entries[0]}</span>
-        </span>
-        {entries.length > 1 && <span className="chip">+{entries.length - 1}</span>}
+      <span className={cx('tag-strip', people && 'people-tags')} data-tip={displayField(w, f, value)}>
+        <span className="sr">{displayField(w, f, value)}</span>
+        {entries.slice(0, people ? 1 : 2).map((entry) => (
+          <span className="cell-tag" key={entry} aria-hidden="true">
+            {people && <Avatar id={entry} size={22} />}
+            <span className="ell">{people ? who(w, entry) : entry}</span>
+          </span>
+        ))}
+        {entries.length > 1 && (
+          <>
+            <span aria-hidden="true" className="chip all-count">
+              +{entries.length}
+            </span>
+            <span aria-hidden="true" className="chip remaining-count">
+              +{entries.length - 1}
+            </span>
+            {!people && entries.length > 2 && (
+              <span aria-hidden="true" className="chip wide-count">
+                +{entries.length - 2}
+              </span>
+            )}
+          </>
+        )}
       </span>
     )
   }

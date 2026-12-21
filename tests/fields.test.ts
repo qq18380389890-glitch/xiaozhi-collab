@@ -4,6 +4,7 @@ import {
   packList,
   definitionError,
   fieldError,
+  fieldMembers,
   validStamp,
   displayField,
 } from '../src/domain/fields'
@@ -31,6 +32,28 @@ describe('多维表与表单共用字段校验', () => {
     expect(fieldError(data, f, '[]')).toBeTruthy()
     expect(displayField(data, field('人员多选'), packList(['u1', 'u2']))).toBe('林知夏、陈屿')
     expect(definitionError(data, { ...f, options: ['源文件', '源文件 '] })).toContain('不可重复')
+  })
+  it('人员单选和多选在指定组模式保持顺序，显示所有成员时仍排除已移出的人员', () => {
+    const w = seed()
+    w.members.find((m) => m.id === 'u8')!.removed = true
+    const f = field('人员多选')
+    const s = f.field!
+    s.groups = ['group:前端组', 'team:产品策划']
+    const allowed = fieldMembers(w, s).map((m) => m.id)
+    expect(allowed).toContain('u2')
+    expect(allowed).not.toContain('u3')
+    expect(allowed).not.toContain('u8')
+    expect(fieldError(w, f, packList(['u2', 'u3']))).toBeTruthy()
+    s.showAll = true
+    const all = fieldMembers(w, s).map((m) => m.id)
+    expect(all.slice(0, allowed.length)).toEqual(allowed)
+    expect(all).toHaveLength(w.members.length - 1)
+    expect(new Set(all).size).toBe(all.length)
+    expect(fieldError(w, f, packList(['u2', 'u3']))).toBe('')
+    expect(fieldError(w, f, packList(['u2', 'u8']))).toBeTruthy()
+    s.kind = '人员单选'
+    expect(fieldError(w, f, 'u3')).toBe('')
+    expect(fieldError(w, f, 'u8')).toBeTruthy()
   })
   it('日期、半天与时分均校验，倒置和日期溢出不可保存', () => {
     const f = field('日期区间')

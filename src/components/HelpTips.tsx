@@ -31,7 +31,8 @@ export default function HelpTips() {
         el.hidden = false
         const h = el.offsetHeight,
           w = el.offsetWidth
-        const above = r.top > h + 12
+        const below = trigger.dataset.tipSide === 'bottom' && r.bottom + h + 12 <= window.innerHeight
+        const above = !below && r.top > h + 12
         const center = r.x + r.width / 2
         const left = Math.max(8, Math.min(center - w / 2, window.innerWidth - w - 8))
         const top = above ? r.top - h - 8 : r.bottom + 8

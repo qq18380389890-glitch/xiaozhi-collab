@@ -208,6 +208,13 @@ it('字段配置限定任务类型、取值与人员范围，已保存的字段�
   ).toBe(422)
   expect((await write('u1')).status).toBe(200)
   expect((await read()).items[0].fields?.[id]).toBe('u1')
+  const showAll = { ...value, id, field: { ...value.field, showAll: true } }
+  expect((await send({ type: 'config', value: showAll }, 2)).status).toBe(200)
+  const assign = (owner: string) =>
+    send({ type: 'patch', ids: ['T32931'], patch: { fields: { [id]: owner } } }, 3)
+  expect((await assign('unknown')).status).toBe(422)
+  expect((await assign('u5')).status).toBe(200)
+  expect((await read()).items[0].fields?.[id]).toBe('u5')
 })
 it('锁定中的版本只接受管理员逐项确认且有原因的调整，已完成版本无法覆盖', async () => {
   const w = await read()

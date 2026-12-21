@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { type Config, type FieldValues } from '../domain/types'
-import { asList, packList, spec, fieldError, inGroups } from '../domain/fields'
+import { asList, packList, spec, fieldError, fieldMembers } from '../domain/fields'
 import { Avatar, Button, Check, DateRange, Field, Input, Modal, MultiSelect, Select, cx } from './ui'
 import { Description, Editor } from './Description'
 import { useData } from '../store'
@@ -80,15 +80,12 @@ export function CustomInput({
     )
   const people = kind.startsWith('人员')
   const options = people
-    ? w.members
-        .filter((m) => !m.removed && (s.showAll || inGroups(m, s.groups)))
-        .map((m) => ({
-          value: m.id,
-          label: m.name,
-          icon: <Avatar id={m.id} size={22} />,
-          disabled: !inGroups(m, s.groups),
-          keywords: m.dept + ' ' + m.group,
-        }))
+    ? fieldMembers(w, s).map((m) => ({
+        value: m.id,
+        label: m.name,
+        icon: <Avatar id={m.id} size={22} />,
+        keywords: m.dept + ' ' + m.group,
+      }))
     : f.options.filter(Boolean)
   if (kind === '单选' || kind === '人员单选')
     return (
@@ -132,7 +129,7 @@ export function CustomInput({
       disabled={disabled}
       searchable={people}
       options={options}
-      tags={3}
+      tags={inline ? 2 : 3}
     />
   )
 }

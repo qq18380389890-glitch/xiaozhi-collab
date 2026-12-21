@@ -1,4 +1,5 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import { ColumnGrip } from './ColumnGrip'
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { cx, Empty } from './ui'
 export type Column<T> = {
   key: string
@@ -21,6 +22,7 @@ export function Grid<T>({
   className,
   label,
   small = false,
+  resizable = false,
 }: {
   rows: T[]
   columns: Column<T>[]
@@ -32,11 +34,24 @@ export function Grid<T>({
   className?: string
   label: string
   small?: boolean
+  resizable?: boolean
 }) {
   const cols = columns.filter((c) => !c.hide)
-  const widths = cols.map((c) => c.size)
+  const [sizes, resize] = useState<Record<string, number | undefined>>({})
+  const defaults = cols.map((c) => (resizable && !c.frozen ? Math.max(86, c.size) : c.size))
+  const widths = cols.map((c, j) => sizes[c.key] ?? defaults[j])
   const endWidth = cols.find((c) => c.frozen === 'end')?.size ?? 0
   const min = widths.reduce((a, b) => a + b, 0)
+  // A drag must move the chosen edge, even when the name column fills spare space.
+  // Preserve that space and keep the action column pinned to the right.
+  const delta = min - defaults.reduce((a, b) => a + b, 0)
+  const minimum = min + 'px - var(--grid-tighten, 0px)'
+  const gap: Column<T> = { key: 'width-gap', label: null, render: () => null, size: 0 }
+  if (delta < 0) {
+    const at = cols.length - (endWidth ? 1 : 0)
+    cols.splice(at, 0, gap)
+    widths.splice(at, 0, 0)
+  }
   const flex =
     cols.find((c) => c.flex) ||
     cols.find(
@@ -48,6 +63,7 @@ export function Grid<T>({
     if (c.frozen === 'end') style.right = 0
     return {
       style,
+      'aria-hidden': c === gap || undefined,
       className: cx(
         'cell-' + c.key,
         c.frozen && 'freeze-' + c.frozen,
@@ -57,7 +73,7 @@ export function Grid<T>({
   }
   return (
     <div
-      className={cx('grid-box', className, small && 'grid-sm')}
+      className={cx('grid-box', className, small && 'grid-sm', resizable && 'resizable-grid')}
       style={{ '--grid-end': endWidth + 'px' } as CSSProperties}
       role="region"
       aria-label={label}
@@ -65,15 +81,24 @@ export function Grid<T>({
     >
       <table
         aria-label={label}
-        className="grid"
-        style={{ minWidth: 'calc(' + min + 'px - var(--grid-tighten, 0px))' }}
+        className={cx('grid', !!sizes.node && 'has-node-size')}
+        style={{
+          minWidth: delta > 0 ? 'max(100% + ' + delta + 'px, ' + minimum + ')' : 'calc(' + minimum + ')',
+        }}
       >
         <colgroup>
-          {cols.map((c) => (
+          {cols.map((c, j) => (
             <col
               key={c.key}
               className={'col-' + c.key}
-              style={{ width: c === flex ? 'auto' : c.size }}
+              style={{
+                width:
+                  c === gap
+                    ? 'clamp(0px, 100cqw - (' + minimum + '), ' + -delta + 'px)'
+                    : c === flex
+                      ? 'auto'
+                      : widths[j],
+              }}
             />
           ))}
         </colgroup>
@@ -82,6 +107,13 @@ export function Grid<T>({
             {cols.map((c, j) => (
               <th scope="col" key={c.key} {...props(c, j)}>
                 <div className="cell">{c.label}</div>
+                {resizable && typeof c.label === 'string' && !c.frozen && c !== flex && (
+                  <ColumnGrip
+                    label={c.label}
+                    width={widths[j]}
+                    set={(v) => resize((old) => ({ ...old, [c.key]: v }))}
+                  />
+                )}
               </th>
             ))}
           </tr>

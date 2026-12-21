@@ -209,8 +209,8 @@ function FieldOptions({ field: f, write, disabled, compact }: Props) {
               <Input
                 disabled={disabled}
                 aria-label={'选项 ' + (j + 1)}
-                aria-invalid={dup || undefined}
-                data-tip={dup ? '选项内容不可重复' : undefined}
+                aria-invalid={dup || (!option.trim() && f.options.some((o) => o.trim())) || undefined}
+                data-tip={dup ? '选项内容不可重复' : !option.trim() ? '请填写选项' : undefined}
                 placeholder="请输入"
                 value={option}
                 onChange={(e) => setOptions(f.options.map((v, k) => (k === j ? e.target.value : v)))}
@@ -312,6 +312,9 @@ export function FieldDefinition({
       disabled={disabled}
     />
   )
+  const hintField = (
+    <Field label="默认提示">{edit('默认提示', s.hint || '', (hint) => patch({ hint }))}</Field>
+  )
   const options = () => {
     const labels = s.labels || ['开始时间', '结束时间']
     return (
@@ -361,6 +364,7 @@ export function FieldDefinition({
           {edit('副标题', f.description, (description) => set({ description }))}
         </Field>
       )}
+      {compact && people && hintField}
       {people && (
         <Field label="选项范围" required>
           <RadioGroup
@@ -381,11 +385,19 @@ export function FieldDefinition({
                 disabled={disabled}
               />
               <Check
+                label="是否显示所有成员"
                 disabled={disabled}
                 checked={!!s.showAll}
                 onChange={(showAll) => patch({ showAll })}
               >
-                是否显示所有成员 <I.Question size={14} data-tip="未在指定组中的成员会灰显，不能选中" />
+                是否显示所有成员{' '}
+                <I.Question
+                  size={14}
+                  tabIndex={0}
+                  aria-label="显示所有成员说明"
+                  data-tip-side="bottom"
+                  data-tip="所选组的人员将优先显示，仍可选择项目内的其他成员"
+                />
               </Check>
             </>
           )}
@@ -417,9 +429,7 @@ export function FieldDefinition({
           )}
         </Field>
       ) : (
-        !checkbox && (
-          <Field label="默认提示">{edit('默认提示', s.hint || '', (hint) => patch({ hint }))}</Field>
-        )
+        !checkbox && !(compact && people) && hintField
       )}
       {number && (
         <Field label="设置数值范围" error={rangeError}>

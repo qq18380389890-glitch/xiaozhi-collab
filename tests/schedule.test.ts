@@ -39,6 +39,33 @@ describe('工单排期', () => {
     expect(ganttRows(tasks, [], [parent]).some((p) => p.issue.parent === parent)).toBe(false)
     expect(ganttRows(tasks, [], []).some((p) => p.level === 1 && p.issue.parent === parent)).toBe(true)
   })
+  it('按实际下发关系归组，保留筛选顺序和任务集层级，折叠时汇总条仍包含下发任务', () => {
+    const w = seed()
+    const find = (id: string) => w.items.find((i) => i.id === id)!
+    const source = find('R10702'),
+      root = find('T101368'),
+      other = find('T32931')
+    const parent = find('T101365'),
+      child = find('T101364')
+    const steps = source.pipeline!.steps
+    steps.push({ ...steps[9] }, { ...steps[9], taskId: parent.id })
+    source.linked.push(other.id)
+    other.linked.push(source.id)
+    const tasks = [root, other, child, parent]
+    const open = ganttRows(tasks, [source.id], [], w.items)
+    expect(open.map(({ key, level }) => [key, level])).toEqual([
+      [source.id, 0],
+      [root.id, 1],
+      [parent.id, 1],
+      [child.id, 2],
+      [other.id, 0],
+    ])
+    const folded = ganttRows(tasks, [root.id], [source.id], w.items)
+    expect(folded.map((p) => p.key)).toEqual([source.id, other.id])
+    expect(folded[0].groupTasks?.map((i) => i.id)).toEqual([root.id, parent.id])
+    expect(ganttRows([child, other], [], [], w.items).map((p) => p.key)).toEqual([child.id, other.id])
+    expect(ganttRows([root], [], [], w.items)[0].groupTasks).toEqual([root])
+  })
   it('旧数据也可以移出后重排，不会误改已启动工单', () => {
     const w = seed('2026-04-05')
     const cmd = { type: 'ticket' as const, id: 'T32932', ticket: w.items[1].tickets[0].id }

@@ -81,6 +81,27 @@ function LoadLine({ rows, cells, hours }: { rows: Plan[]; cells: Period[]; hours
     </div>
   )
 }
+function PipelineLoad({ tasks, cells }: { tasks: Issue[]; cells: Period[] }) {
+  return (
+    <div className="time-track pipeline-load">
+      {cells.map((c) => {
+        const count = tasks.filter(
+          (task) => !task.unscheduled && task.start <= c.end && task.end >= c.start,
+        ).length
+        return (
+          <span
+            key={c.start}
+            className={cx('time-cell', c.now && 'now')}
+            data-tip={c.text + ' · ' + count + ' 个下发任务'}
+          >
+            <i className={cx('load-line', count > 0 && 'over')} />
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 function CalendarLine({ cells, plan, leave }: { cells: Period[]; plan: Plan; leave?: string[] }) {
   const [entry, setEntry] = useState('')
   const free = cells.filter(
@@ -267,7 +288,8 @@ export function Timeline({
           filters.people.some((id) => id === m.id || id === 'group:' + m.group)),
   )
   const expanded = openSteps
-  const collapsed = expand ? folded : items.map((i) => i.id).filter((id) => !folded.includes(id))
+  const collapsed =
+    expand || grouped ? folded : data.items.map((i) => i.id).filter((id) => !folded.includes(id))
   const plans = grouped
     ? planningRows(items).filter(
         (t) =>
@@ -276,7 +298,7 @@ export function Timeline({
             ? t.unplanned
             : !t.unplanned && (!from || t.end >= from) && (!until || t.start <= until)),
       )
-    : ganttRows(items, expanded, collapsed)
+    : ganttRows(items, expanded, collapsed, data.items)
   if (grouped) plans.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))
   const hasRows = plans.some((p) => members.some((m) => m.id === p.owner))
   const groups = grouped
@@ -459,8 +481,17 @@ export function Timeline({
               )}
               {(!grouped || !collapsedGroups.includes(id)) &&
                 (grouped && !full.includes(id) ? rows.slice(0, 10) : rows).map((p, j) => {
-                  const { issue, work } = p
-                  const hasChildren = !grouped && !work && items.some((i) => i.parent === issue.id)
+                  const { issue, work, groupTasks } = p
+                  const hasChildren =
+                    !!groupTasks || (!grouped && !work && items.some((i) => i.parent === issue.id))
+                  const shut = collapsed.includes(issue.id)
+                  const TreeIcon = groupTasks
+                    ? shut
+                      ? I.CaretCircleRight
+                      : I.CaretCircleDown
+                    : shut
+                      ? I.CaretRight
+                      : I.CaretDown
                   return (
                     <div
                       key={p.key}
@@ -486,13 +517,17 @@ export function Timeline({
                                       type="button"
                                       className="tree-toggle"
                                       onClick={() => fold(swap(folded, issue.id))}
-                                      aria-label={'展开或折叠子任务 ' + issue.id}
+                                      aria-label={
+                                        groupTasks
+                                          ? (shut ? '展开管线 ' : '收起管线 ') + issue.id
+                                          : '展开或折叠子任务 ' + issue.id
+                                      }
+                                      aria-expanded={!shut}
                                     >
-                                      {collapsed.includes(issue.id) ? (
-                                        <I.CaretRight weight="fill" />
-                                      ) : (
-                                        <I.CaretDown weight="fill" />
-                                      )}
+                                      <TreeIcon
+                                        weight={groupTasks ? 'regular' : 'fill'}
+                                        size={groupTasks ? 16 : 13}
+                                      />
                                     </button>
                                   )}
                                   <button
@@ -503,7 +538,7 @@ export function Timeline({
                                   >
                                     {grouped || !work ? p.title : work.name}
                                   </button>
-                                  {!grouped && !work && !!issue.tickets.length && (
+                                  {!grouped && !work && !groupTasks && !!issue.tickets.length && (
                                     <button
                                       type="button"
                                       className="tree-toggle push"
@@ -555,21 +590,25 @@ export function Timeline({
                           )
                         })}
                       </div>
-                      <div className="time-track">
-                        <CalendarLine cells={cells} plan={p} leave={leave} />
-                        <PlanBar
-                          plan={p}
-                          cells={cells}
-                          scale={scale}
-                          actual={showActual}
-                          ownership={controls.ownership}
-                          showHours={controls.timing === '工时'}
-                          selected={selected === p.key}
-                          focus={() => focus(p.key)}
-                          view={windowRange}
-                          jump={locate}
-                        />
-                      </div>
+                      {groupTasks ? (
+                        <PipelineLoad tasks={groupTasks} cells={cells} />
+                      ) : (
+                        <div className="time-track">
+                          <CalendarLine cells={cells} plan={p} leave={leave} />
+                          <PlanBar
+                            plan={p}
+                            cells={cells}
+                            scale={scale}
+                            actual={showActual}
+                            ownership={controls.ownership}
+                            showHours={controls.timing === '工时'}
+                            selected={selected === p.key}
+                            focus={() => focus(p.key)}
+                            view={windowRange}
+                            jump={locate}
+                          />
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -643,14 +682,37 @@ export function Schedule({ mine }: { mine?: Issue[] }) {
     ...initialDates(),
   }))
   const [actual, show] = useState(!!mine)
+  const tools = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(false)
+  useLayoutEffect(() => {
+    const el = tools.current
+    if (!el) return
+    // Measure the toolbar, since toggling a sidebar also changes the space available.
+    // Unmount the unused controls so their portals cannot outlive a hidden trigger.
+    function fit() {
+      const width = el?.getBoundingClientRect().width
+      if (width) setCompact(width <= 1260)
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', fit)
+      return () => window.removeEventListener('resize', fit)
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   return (
     <section className={cx('panel content-panel schedule-page', mine && 'personal-calendar')}>
-      <div className="schedule-tools">
+      <div className="schedule-tools" ref={tools}>
         {mine && <RecoverSide />}
-        <FilterButton filters={filters} mine={!!mine} set={set} />
-        <div className="schedule-wide">
-          <ScheduleFields filters={filters} mine={!!mine} set={set} />
-        </div>
+        {compact ? (
+          <FilterButton filters={filters} mine={!!mine} set={set} />
+        ) : (
+          <div className="schedule-wide">
+            <ScheduleFields filters={filters} mine={!!mine} set={set} />
+          </div>
+        )}
         <Check checked={actual} onChange={show}>
           显示实际运行时间
         </Check>

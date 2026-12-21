@@ -44,16 +44,16 @@
 
 | 画板序号 | 演示入口 | 操作与观察 |
 | --- | --- | --- |
-| 052–053 | [任务列表](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 筛选、分组、排序，展开子项，悬停单元格，点名称打开侧栏。 |
+| 052–053 | [任务列表](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 在「未完成」中找到管线 R10702。收起管线，再展开下发的 T101368 及其工单。切换排序、悬停编辑，点击名称打开详情。分组行不计入全选。 |
 | 054 | [补录必填项](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101367) | 在初始数据中尝试通过，按弹窗要求补齐验收字段。另可验证未填时的限制。 |
 | 055–056 | [工单列表](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 切换浏览模式到工单列表，查看所属任务与工单负责人，调整列顺序。 |
 | 057–058 | [批量提醒](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?sub=critical) | 全选、批量提醒，修改提醒内容和对象，移除预览项。仅写入演示空间。 |
-| 059 | [甘特图](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 切换甘特图，打开色条详情，拖动排期或用方向键微调。 |
+| 059 | [甘特图](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 从「任务列表」切到「甘特图」。展开管线 R10702、任务 T101368 的工单，检查下发任务汇总条。单击色条进入详情，拖动或用方向键微调排期。 |
 | 060 | [操作日志](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32931) | 切换动态分类与操作人，查看时间与变更记录。 |
 | 061–062 | [任务集](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101365) | 检查子任务及其依赖和汇总进度。新建待启动的任务集后，点击启动查看确认提示。 |
 | 063–066 | [全屏与评论](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32931) | 全屏打开全部动态或评论留言，预览图片和清单，试用回复与提及。筛选无匹配记录观察空态。 |
 | 067 | [关联选择](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101360) | 从关联任务或关联缺陷进入选择弹窗，筛选并检查已关联项。 |
-| 068 | [表格单元格](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 在名称、负责人、优先级和版本列上悬停，点图标编辑，按 Esc 取消。通过「自定义列」勾选描述，横向滚动后点击铅笔打开富文本弹窗。 |
+| 068 | [表格单元格](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 在名称、负责人、优先级和版本列上悬停，点图标编辑，按 Esc 取消。通过「自定义列」勾选描述和关注人，检查富文本、勾选和失焦保存。拖动普通列的右边界调整宽度，双击还原。可在[字段管理](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=字段管理)添加人员多选或多选字段，再到表头勾选，验证窄列标签和展开编辑。 |
 | 069–070 | [描述与附件](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 新建任务，使用文本工具栏，选择示例文件，尝试重复添加、预览和移除。 |
 | 071–072 | [新建任务集](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 选择任务集，调整子任务、前置依赖及继承信息。移除全部子项后可重新添加。 |
 | 073–075 | [新建标准任务](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 从新建任务的类型选择页进入标准任务，设置负责人和工时。检查窄屏、宽屏与必填反馈。 |
@@ -64,10 +64,12 @@
 | 083 | [自动启动与版本](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101364) | 点击「自动启动」检查未满足的条件，再打开所属版本选择器。可在 [T32932](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32932) 试用更多操作，取消后保留原记录。 |
 | 084–085 | [动态](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32931) | 在侧栏中打开动态，切换分类，输入评论、提及成员或回复，观察按钮状态。 |
 | 086–087 | [子任务](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101360) | 查看下级任务、上级归属和依赖，新增或选择已有任务。循环关系会受到限制。 |
-| 088–090 | [工单与流程节点](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101360) | 切换工单列表，查看负责人、状态与计划。可在 [T32931](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32931) 打开通过和退回弹窗。 |
+| 088 | [工单列表](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101360) | 切换工单列表，查看负责人、状态与计划。可在 [T32931](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32931) 打开通过和退回弹窗。 |
+| 089 | [名称与类型](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101364) | 打开详情右上角「详情选项」。选「任务名称」修改标题。选「变更类型」，展开下拉菜单并选择另一类型，查看确认提示后取消。 |
+| 090 | [流程图节点](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101360) | 在节点上悬停，检查执行、审核和并行工单状态。切换不同工单，对照连线和详情。 |
 | 091 | [版本变更](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101364) | 在任务详情中变更所属版本，检查原因必填、锁定提示和范围变更记录。 |
 | 092 | [筛选](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks) | 添加多个条件，切换且、或，组合人员、日期和枚举值，清空或保存视图。 |
-| 093 | [管线详情](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/pipelines?sub=R10702) | 打开实例详情，检查任务节点、阶段状态、对接人和关联内容。 |
+| 093 | [管线详情](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/pipelines?sub=R10702) | 在实例中打开已下发的任务 [T101368](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101368)，比较上方管线与任务流程，查看任务节点、阶段状态和关联内容。 |
 | 094 | [评论输入](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32931) | 关注输入焦点、字数、回复、附件和空内容禁用状态。 |
 | 095 | [缺陷入口](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T101360) | 从任务关联缺陷打开单条详情，返回后保留任务上下文。 |
 
@@ -92,8 +94,8 @@
 | 117 | [搜索无结果](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1&sub=任务) | 在「任务 → 自定义列」的表头搜索中输入「不存在的列」，查看 0 项和分类空提示，再清空搜索。 |
 | 118 | [日志信息](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1) | 打开版本日志，按操作记录核对修改。 |
 | 119 | [版本自定义列表](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1&sub=任务) | 点击「自定义列」调整可见列和顺序。 |
-| 120–121 | [版本任务](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1&sub=任务) | 打开「展开工单」，检查人员、日期和待办。筛选后的记录数与底部全版本总量分别统计。 |
-| 122–123 | [版本概览](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1) | 查看时间节点、状态分布与统计明细。新会话中 18 个任务完成 7 个，完成率 39%。 |
+| 120–121 | [版本任务](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1&sub=任务) | 展开 T101368 的工单明细，折叠再展开管线 R10702。筛选仅改变命中条数，底部全版本总量保留 18 条任务。 |
+| 122–123 | [版本概览](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1) | 点击版本负责人查看候选成员，查看时间节点、状态分布与统计明细。新会话中 18 个任务完成 7 个，完成率 39%。 |
 | 124 | [报告预览](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1) | 点「一键生成报告」，选择模板，检查文本预览与复制操作。 |
 | 125 | [未选择模板](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1) | 打开「一键生成报告」后暂不选择，查看「请于上方选择模板」和禁用的复制按钮。 |
 | 126–127 | [分支与关键节点](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/versions?v=v1) | 打开新建提交分支、编辑关键节点，检查日期和必填反馈。分支信息仅用于项目管理演示。 |
@@ -109,7 +111,7 @@
 
 | 画板序号 | 演示入口 | 操作与观察 |
 | --- | --- | --- |
-| 137–138 | [小屏与控件](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/schedule) | 缩窄到 1060 像素操作筛选，再在桌面打开状态下拉。对照悬停、选中、键盘高亮与关闭反馈。 |
+| 137–138 | [小屏与控件](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/schedule) | 桌面打开状态下拉，用方向键选中「进行中」，按回车确认。缩窄到 1060 像素，打开紧凑筛选，取消修改或应用。跨尺寸保留已生效条件，关闭旧菜单。 |
 | 139–143 | [时间粒度](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/schedule) | 依次切换周、月、季、年，前后翻页并定位今天。勾选实际运行时间，与计划条对照。 |
 | 144 | [无匹配排期](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/schedule) | 将时间范围切到没有工单的一段日期，检查提示后重置。 |
 | 145–146 | [工时占用](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/schedule) | 点击齿轮，在工时占用和排期占用间切换。打开说明查看冲突、忙碌、空闲、请假和工单状态图例。 |
@@ -126,11 +128,13 @@
 | 162 | [管线模板管理](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=管线模版管理) | 选择已发布模板，查看预览或编辑，退出时保留草稿并从未发布管线继续。 |
 | 163 | [任务输出配置](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=任务模版管理) | 编辑标准任务，在「03 任务编排 → 配置工作流程」打开任务输出汇总。新增输出，选择所属工单、类型和必填状态。也可在 [T32932](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/tasks?id=T32932) 编辑现有的四项输出。 |
 | 164–165 | [节点交互](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=任务模版管理) | 编辑标准任务，在「任务编排」中进入「配置工作流程」。悬停或选中节点，编辑工单、输入引用和输出配置。开始、结束节点有独立限制。 |
-| 166–169 | [新建任务类型](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=任务模版管理) | 填写基础信息、管理员和默认 PM，排布任务详情，选择编排模式，再核对高级设置与发布校验。 |
-| 170–173 | [新建字段](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=字段管理) | 新建字段，展开类型菜单，选择人员单选，设置属性并检查必填提示。 |
-| 174–175 | [编辑字段](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=字段管理) | 打开现有字段，对照默认值、焦点与编辑状态，取消后检查原值。 |
+| 166 | [基础信息](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=任务模版管理) | 新建任务类型，填写基础信息、管理员和默认 PM，检查必填反馈和草稿。 |
+| 167–168 | [任务详情](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=任务模版管理) | 在第二步添加人员单选，选「指定组」，勾选「是否显示所有成员」，悬停问号。选中已有的全局字段，检查锁定状态和重复添加提示。 |
+| 169 | [高级设置](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=任务模版管理) | 编辑标准任务或美术资产任务，选择「04 高级设置」，检查任务启动规则和发布校验。 |
+| 170–173 | [新建字段](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=字段管理) | 点「增加自定义字段」，选人员单选或多选，设置指定组。勾选「是否显示所有成员」后，组内成员排在前面，仍可选择其他项目成员。取消勾选则仅显示所选组。 |
+| 174–175 | [编辑字段](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=字段管理) | 打开「交付平台」，点击齿轮后清空第一个选项，查看错误边框和禁用的「确定」。打开更多操作，取消后检查原值。 |
 | 176–178 | [项目成员](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings) | 查看全部成员，按业务组筛选。对比宽屏多列和窄屏成员列表。 |
-| 179–182 | [添加成员与用户组](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings) | 尝试无结果搜索。从虚构通讯录添加成员，切换用户组，选择已有项目成员加入组。 |
+| 179–182 | [添加成员与用户组](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings) | 尝试无结果搜索。从虚构通讯录添加成员，切换到「质量保障」用户组。勾选两名成员，点「批量删除」查看移出组提示，取消后选中状态保留。点用户组旁的加号新建分组。 |
 | 183–185 | [角色成员](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=项目权限管理) | 选择可编辑角色，进入角色成员管理，添加或批量移除成员。移出角色会保留项目成员身份。 |
 | 186–187 | [角色权限](https://xiaozhi-collab.nuttyridge65536.chatgpt.site/?sample=1#/settings?sub=项目权限管理) | 查看权限矩阵，切换角色、搜索权限、按组勾选与预览。管理员固定权限不可改。 |
 

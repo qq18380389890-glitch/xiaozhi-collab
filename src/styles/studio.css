@@ -682,3 +682,26 @@
     box-shadow: none;
   }
 }
+/* The form preview keeps locked field values legible when editing a template. */
+.form-properties .compact-definition :is(.radio-group label, .check):has(input:disabled:checked) {
+  color: var(--ink);
+}
+.form-properties .compact-definition input[type='radio']:disabled:checked {
+  background: white;
+  border-color: var(--blue);
+  opacity: 1;
+}
+.form-properties .compact-definition .check input:disabled:checked {
+  background: var(--blue);
+  border-color: var(--blue);
+  opacity: 1;
+}
+.form-properties .compact-definition .radio-group:not(.radio-vertical) {
+  column-gap: clamp(14px, 18cqw, 34px);
+}
+.form-properties .compact-definition .check > svg {
+  color: var(--muted);
+}
+.form-properties .compact-definition .check > svg:is(:hover, :focus-visible) {
+  color: var(--blue);
+}

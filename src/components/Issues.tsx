@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { EditableCell } from './EditableCell'
+import { taskTree, type TaskLine } from '../domain/taskTree'
 import { customFields } from '../domain/fields'
 import { Grid, type Column } from './Grid'
 import { defectStage } from '../domain/defects'
@@ -29,7 +30,7 @@ export function ItemLink({
     </button>
   )
 }
-type Row = { i: Issue; t?: Ticket; level: number }
+type Row = TaskLine & { t?: Ticket }
 export type Selection = { ids: string[]; set: (ids: string[]) => void }
 type Props = {
   items: Issue[]
@@ -107,16 +108,42 @@ export function Issues({
     selection?.set(selected.includes(i.id) ? selected.filter((id) => id !== i.id) : [...selected, i.id])
   }
   const hasKids = (i: Issue) => tasks && !home && items.some((child) => child.parent === i.id)
-  const fill = (i: Issue, level = 0) => {
-    if (!work) rows.push({ i, level })
-    if ((work || (!home && !versionTickets && open(i.id))) && tasks)
+  const lines: TaskLine[] =
+    tasks && !home && !work
+      ? taskTree(items, headers ? w.items : [], closed)
+      : items.map((i) => ({ i, level: 0 }))
+  for (const line of lines) {
+    const { i, level, group } = line
+    if (!work) rows.push(line)
+    if (!group && tasks && (work || (!home && !versionTickets && open(i.id)))) {
       i.tickets
         .filter((t) => !work || !allowed || allowed.has(i.id + ':' + t.id))
         .forEach((t) => rows.push({ i, t, level: work ? 0 : level + 1 }))
-    if (hasKids(i) && !closed(i.id))
-      items.filter((x) => x.parent === i.id).forEach((x) => fill(x, level + 1))
+    }
   }
-  items.filter((i) => !tasks || home || !i.parent || !ids.includes(i.parent)).forEach((i) => fill(i))
+  const fold = (id: string) =>
+    setParents((a) => (a.includes(id) ? a.filter((v) => v !== id) : [...a, id]))
+  function sourceName(i: Issue, group: NonNullable<TaskLine['group']>) {
+    const hidden = closed(i.id)
+    const progress = group.done + '/' + group.total
+    return (
+      <div className="name-cell source-name row g4">
+        <IconButton
+          label={(hidden ? '展开管线 ' : '收起管线 ') + i.id}
+          aria-expanded={!hidden}
+          icon={hidden ? I.CaretCircleRight : I.CaretCircleDown}
+          size={16}
+          onClick={() => fold(i.id)}
+        />
+        <ItemLink issue={i} />
+        {group.total > 0 && (
+          <small className="muted push" data-tip={'已完成阶段 ' + progress}>
+            {progress}
+          </small>
+        )}
+      </div>
+    )
+  }
   const col = (
     key: string,
     label: string,
@@ -172,9 +199,8 @@ export function Issues({
             label={closed(i.id) ? '展开子任务' : '收起子任务'}
             icon={closed(i.id) ? I.CaretRight : I.CaretDown}
             size={13}
-            onClick={() =>
-              setParents((a) => (a.includes(i.id) ? a.filter((id) => id !== i.id) : [...a, i.id]))
-            }
+            aria-expanded={!closed(i.id)}
+            onClick={() => fold(i.id)}
           />
         ) : null}
         {tasks && !singleHome && !t && home && current(i) ? (
@@ -435,6 +461,18 @@ export function Issues({
       )
     }
   }
+  if (lines.some((r) => r.group)) {
+    for (const c of columns) {
+      const render = c.render
+      c.render = (r) => {
+        if (!r.group) return render(r)
+        if (c.key === 'id') return r.i.id
+        if (c.key === 'name') return sourceName(r.i, r.group)
+        if (c.key === 'action' && r.i.status === '待启动') return <IssueAction issue={r.i} />
+        return null
+      }
+    }
+  }
   const drawn =
     home && tasks
       ? rows.flatMap((r) => {
@@ -452,16 +490,20 @@ export function Issues({
         )}
         label={work ? '工单列表' : kind + '列表'}
         rows={drawn}
+        resizable={!!headers && !compact}
         columns={columns}
         rowKey={({ i, t }) => i.id + (t?.id || '')}
         empty={empty}
         onRow={({ i, t }) => openItem(i, t)}
         rowDetails={
           versionTickets && !work && tasks
-            ? ({ i }) => open(i.id) && !!i.tickets.length && <VersionTickets issue={i} />
+            ? ({ i, group }) =>
+                !group && open(i.id) && !!i.tickets.length && <VersionTickets issue={i} />
             : undefined
         }
-        rowClass={({ i, t }) => cx(t && !work && 'ticket-row', selected.includes(i.id) && 'selected')}
+        rowClass={({ i, t, group }) =>
+          cx(group && 'source-row', t && !work && 'ticket-row', selected.includes(i.id) && 'selected')
+        }
       />
       <div className="mobile-issues">
         {multiple && items.length > 0 && (
@@ -474,7 +516,14 @@ export function Issues({
             全选
           </Check>
         )}
-        {rows.map(({ i, t }) => {
+        {rows.map(({ i, t, group }) => {
+          if (group)
+            return (
+              <div className="mobile-issue" key={i.id}>
+                <small className="muted">{i.id}</small>
+                {sourceName(i, group)}
+              </div>
+            )
           const active = home && tasks && i.status === '进行中' ? runnable(i) : []
           return (
             <div

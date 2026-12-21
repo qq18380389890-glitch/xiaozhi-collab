@@ -456,10 +456,10 @@
   container: tracker-table / inline-size;
 }
 @container tracker-table (min-width: 900px) and (max-width: 1000px) {
-  .tracker-task-grid > .grid {
-    --grid-tighten: 96px;
+  .tracker-task-grid > .grid:not(.has-node-size) {
+    --grid-tighten: 86px;
   }
-  .tracker-task-grid > .grid .col-node {
+  .tracker-task-grid > .grid:not(.has-node-size) .col-node {
     width: 134px !important;
   }
 }
@@ -546,4 +546,55 @@
   .work-switch.personal-switch .tabs-segment button:first-child {
     min-width: 0;
   }
+}
+.grid .source-row td:not(.cell-id, .freeze-end) {
+  border-right-color: transparent;
+  box-shadow: none;
+}
+.source-row .cell-id,
+.source-name .table-link:not(:hover),
+.source-name .icon-button {
+  color: var(--secondary);
+}
+.source-name .icon-button,
+.source-name small {
+  flex: none;
+}
+.source-name .table-link {
+  min-width: 0;
+}
+.col-grip {
+  position: absolute;
+  inset: 0 -1px 0 auto;
+  display: grid;
+  justify-content: end;
+  padding-left: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.grid th:has(.col-grip.grabbing) {
+  z-index: 9;
+}
+.col-grip i {
+  width: 2px;
+  pointer-events: none;
+}
+.col-grip:is(:hover, :focus-visible, .grabbing) i {
+  background: var(--blue);
+}
+.col-grip.grabbing i {
+  height: 100vh;
+}
+.grid-box:has(> .grid > thead .grabbing) {
+  cursor: col-resize;
+  user-select: none;
+}
+.grid :is(th, td).cell-width-gap {
+  border-right: 0;
+  padding: 0;
+}
+.resizable-grid {
+  container-type: inline-size;
 }

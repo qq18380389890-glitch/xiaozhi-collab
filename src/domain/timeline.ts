@@ -1,3 +1,4 @@
+import { taskTree } from './taskTree'
 import dayjs from 'dayjs'
 import type { Issue, Ticket } from './types'
 import { addDays, isSet, diffDays, ticketStatus, today } from './utils'
@@ -65,6 +66,7 @@ export function monthCaption(scale: Scale, date: string) {
 export type Plan = {
   key: string
   issue: Issue
+  groupTasks?: Issue[]
   work?: Ticket
   status: string
   title: string
@@ -103,16 +105,19 @@ export function planningRows(items: Issue[]) {
     i.tickets.length ? i.tickets.map((t) => asPlan(i, t)) : isSet(i) ? [] : [asPlan(i)],
   )
 }
-export function ganttRows(items: Issue[], expanded: string[], collapsed: string[]) {
-  const ids = new Set(items.map((i) => i.id)),
-    rows: Plan[] = []
-  function visit(item: Issue, level: number) {
-    rows.push(asPlan(item, undefined, level))
-    if (expanded.includes(item.id)) rows.push(...item.tickets.map((t) => asPlan(item, t, level + 1)))
-    if (!collapsed.includes(item.id))
-      items.filter((i) => i.parent === item.id).forEach((i) => visit(i, level + 1))
+export function ganttRows(
+  items: Issue[],
+  expanded: string[],
+  collapsed: string[],
+  sources: Issue[] = [],
+) {
+  const rows: Plan[] = []
+  for (const { i, level, group } of taskTree(items, sources, (id) => collapsed.includes(id))) {
+    const plan = asPlan(i, undefined, level)
+    if (group) plan.groupTasks = group.tasks
+    rows.push(plan)
+    if (!group && expanded.includes(i.id)) rows.push(...i.tickets.map((t) => asPlan(i, t, level + 1)))
   }
-  items.filter((i) => !ids.has(i.parent)).forEach((i) => visit(i, 0))
   return rows
 }
 export type DragMode = 'move' | 'start' | 'end'

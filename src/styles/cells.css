@@ -268,3 +268,28 @@
 .cell-surface .pick-trigger > .avatar {
   z-index: 1;
 }
+.tag-strip {
+  container: cell-tags / inline-size;
+  width: 100%;
+}
+.tag-strip > :is(.all-count, .wide-count),
+.tag-strip > .cell-tag + .cell-tag {
+  display: none;
+}
+@container cell-tags (width < 84px) {
+  .tag-strip:has(.all-count) > :is(.cell-tag, .remaining-count) {
+    display: none;
+  }
+  .tag-strip > .all-count {
+    display: inline-flex;
+  }
+}
+@container cell-tags (width >= 236px) {
+  .tag-strip:not(.people-tags) > .remaining-count {
+    display: none;
+  }
+  .tag-strip > .cell-tag + .cell-tag,
+  .tag-strip > .wide-count {
+    display: inline-flex;
+  }
+}

@@ -63,6 +63,17 @@ export function inGroups(m: Member, groups?: string[]) {
     groups.some((g) => g === 'group:' + m.group || memberTeams(m).some((t) => g === 'team:' + t))
   )
 }
+// With “显示所有成员” the chosen groups are recommendations, not an access rule.
+export function fieldMembers(w: Workspace, field: FieldSpec) {
+  const preferred: Member[] = [],
+    others: Member[] = []
+  for (const m of w.members) {
+    if (m.removed) continue
+    if (inGroups(m, field.groups)) preferred.push(m)
+    else if (field.showAll) others.push(m)
+  }
+  return preferred.concat(others)
+}
 export function validStamp(s: string, unit = dateUnits[0] as FieldSpec['unit']) {
   const date = s.slice(0, 10)
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || dayjs(date).format('YYYY-MM-DD') !== date) return false
@@ -74,14 +85,14 @@ export function validStamp(s: string, unit = dateUnits[0] as FieldSpec['unit']) 
       : /^ (?:[01]\d|2[0-3]):[0-5]\d$/.test(rest)
 }
 export function fieldError(w: Workspace, f: Config, raw = '', must = f.required): string {
-  const { kind, groups, unit, minimum = 0, maximum = Number.MAX_SAFE_INTEGER } = spec(f)
+  const s = spec(f)
+  const { kind, unit, minimum = 0, maximum = Number.MAX_SAFE_INTEGER } = s
   if (kind === '说明') return ''
   if (!raw.trim() || (kind === 'CheckBox' && raw === '0')) {
     return must ? '请' + (kind === 'CheckBox' ? '勾选' : '填写') + '「' + f.name + '」' : ''
   }
   const invalid = '请检查「' + f.name + '」的值'
-  const validMember = (v: string) =>
-    w.members.some((m) => !m.removed && m.id === v && inGroups(m, groups))
+  const candidates = kind.startsWith('人员') ? new Set(fieldMembers(w, s).map((m) => m.id)) : undefined
   switch (kind) {
     case '单行文本':
       return raw.length <= 260 && !/[\r\n]/.test(raw) ? '' : invalid
@@ -95,13 +106,13 @@ export function fieldError(w: Workspace, f: Config, raw = '', must = f.required)
     case '单选':
       return f.options.includes(raw) ? '' : invalid
     case '人员单选':
-      return validMember(raw) ? '' : '请选择范围内的项目成员'
+      return candidates?.has(raw) ? '' : '请选择范围内的项目成员'
     case '多选':
     case '人员多选': {
       const choices = asList(raw)
       return choices.length &&
         new Set(choices).size === choices.length &&
-        choices.every((v) => (kind === '多选' ? f.options.includes(v) : validMember(v)))
+        choices.every((v) => (kind === '多选' ? f.options.includes(v) : candidates?.has(v)))
         ? ''
         : invalid
     }

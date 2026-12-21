@@ -74,10 +74,17 @@ export function PlanBar({
       ? i.actual + 'H/' + i.planned + 'H'
       : '–'
     : 1 + diffDays(end, start) + 'D'
-  const outside = px < Math.min(560, 70 + title.length * 12)
-  const innerValue = px > (showHours ? 74 : 32)
   const outRight = right > view.right || end > cells.at(-1)!.end,
     outLeft = left < view.left || start < cells[0].start
+  // The scroll window is measured in quarter cells. Reserve its rounding error as
+  // well as space for the sticky jump buttons before placing text on the bar.
+  const unit = presets[scale].width
+  const room =
+    (Math.min(right, view.right) - Math.max(left, view.left)) * unit -
+    (Number(outLeft) + Number(outRight)) * (44 + unit / 4)
+  const outside = !outRight && room < Math.min(560, 70 + title.length * 12)
+  const innerValue = room > (showHours ? 74 : 32)
+  const label = !outside && room > 32
   async function move(n: number, edge: DragMode) {
     if (n) await savePlan(i, shiftPlan(i, scale, n, edge))
   }
@@ -112,6 +119,12 @@ export function PlanBar({
           style={{
             left: 'calc(' + percent(left) + ' + 2px)',
             width: 'max(4px,calc(' + percent(right - left) + ' - 4px))',
+            paddingLeft:
+              label && outLeft ? 'calc(var(--window-x, 0px) + 44px - ' + percent(left) + ')' : undefined,
+            paddingRight:
+              label && outRight
+                ? 'calc(' + percent(right) + ' - var(--window-x, 0px) - var(--window-size, 100%) + 44px)'
+                : undefined,
           }}
           aria-label={'调整排期 ' + i.title + (i.work ? ' ' + i.work.name : '')}
           data-tip={title + ' · ' + range(start, end) + ' · ' + hours}
@@ -151,17 +164,21 @@ export function PlanBar({
           }}
         >
           <span data-edge="start" className="bar-handle" />
-          {!outside && <span className="ell">{title}</span>}
+          {label && <span className="ell">{title}</span>}
           {innerValue && <small>{hours}</small>}
           <span data-edge="end" className="bar-handle" />
         </button>
       )}
-      {outside && right > left && (
+      {outside && right > left && right > view.left && (
         <button
           type="button"
           className="bar-outside ell"
           data-tip={title}
-          style={{ left: 'calc(' + percent(right) + ' + 3px)' }}
+          style={{
+            left: outLeft
+              ? 'max(calc(' + percent(right) + ' + 3px), calc(var(--window-x, 0px) + 44px))'
+              : 'calc(' + percent(right) + ' + 3px)',
+          }}
           onClick={() => openItem(i.issue, i.work)}
         >
           {title}
