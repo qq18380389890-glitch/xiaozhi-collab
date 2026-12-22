@@ -368,6 +368,7 @@ export function MemberSelect({
   placeholder = '请选择',
   all,
   disabled,
+  error,
 }: {
   value: string
   onChange: (id: string) => void
@@ -375,6 +376,7 @@ export function MemberSelect({
   all?: string
   placeholder?: string
   disabled?: boolean
+  error?: string
 }) {
   const data = useData()
   return (
@@ -385,6 +387,7 @@ export function MemberSelect({
       label={label}
       searchable
       minWidth={190}
+      error={error}
       placeholder={all ? undefined : placeholder}
       options={[
         ...(all ? [{ label: all, value: '' }] : []),

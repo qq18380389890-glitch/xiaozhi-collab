@@ -18,7 +18,7 @@ export type ChartNode = {
   tools?: ReactNode
 }
 type Point = { x: number; y: number; w: number; h: number }
-function arrange(nodes: ChartNode[], card: number, caps: boolean) {
+export function graphColumns(nodes: Pick<ChartNode, 'id' | 'after'>[]) {
   const ranks: number[] = []
   const prior = nodes.map((x) =>
     x.after.map((id) => nodes.findIndex((n) => n.id === id)).filter((index) => index >= 0),
@@ -33,6 +33,10 @@ function arrange(nodes: ChartNode[], card: number, caps: boolean) {
   const columns = Array.from({ length: Math.max(0, ...ranks) + 1 }, (_, level) =>
     ranks.flatMap((r, k) => (level === r ? [k] : [])),
   )
+  return { prior, columns }
+}
+function arrange(nodes: ChartNode[], card: number, caps: boolean) {
+  const { prior, columns } = graphColumns(nodes)
   const h = 52,
     gap = caps ? 64 : 56,
     pitch = 66,
@@ -214,6 +218,16 @@ export function Network({
     state: x.status,
     after: x.predecessors || [],
   }))
+  // Keep connected work grouped together before isolated items in the first column.
+  const ids = new Set(nodes.map((node) => node.id))
+  const connected = new Set<string>()
+  for (const node of nodes)
+    for (const id of node.after)
+      if (ids.has(id)) {
+        connected.add(node.id)
+        connected.add(id)
+      }
+  nodes.sort((a, b) => Number(connected.has(b.id)) - Number(connected.has(a.id)))
   return <DependencyMap nodes={nodes} onSelect={onSelect} />
 }
 export function DependencyMap({

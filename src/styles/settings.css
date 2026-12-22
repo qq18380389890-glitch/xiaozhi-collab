@@ -403,6 +403,17 @@
 .field-definition {
   gap: 25px;
 }
+@media (min-width: 711px) {
+  .field-drawer .field-definition {
+    gap: 26px;
+  }
+  .field-drawer .field-definition .field {
+    gap: 6px;
+  }
+}
+.field-drawer .check input:disabled:checked::before {
+  border-color: var(--muted);
+}
 .field-definition .field {
   gap: 5px;
 }

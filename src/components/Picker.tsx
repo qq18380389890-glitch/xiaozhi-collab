@@ -18,6 +18,7 @@ type Choose<T extends string> = {
   options: readonly Option[]
   label?: string
   placeholder?: string
+  error?: string
   disabled?: boolean
   id?: string
   className?: string
@@ -44,6 +45,7 @@ function ChoiceField<T extends string>({
   onChange,
   options,
   placeholder = '请选择',
+  error,
   label,
   id,
   disabled,
@@ -155,8 +157,10 @@ function ChoiceField<T extends string>({
                 id={id}
                 disabled={disabled}
                 className={css('pick-trigger', !renderText && 'is-placeholder')}
-                data-tip={title}
+                data-tip={error || title}
                 aria-label={label}
+                aria-invalid={!!error || undefined}
+                aria-describedby={error ? list + '-error' : undefined}
                 role="combobox"
                 aria-haspopup="listbox"
                 aria-expanded={opened}
@@ -197,6 +201,12 @@ function ChoiceField<T extends string>({
             )}
           </span>
         </Pop.Anchor>
+        {error && (
+          <span className="pick-warning red" data-tip={error} id={list + '-error'}>
+            <I.WarningCircle weight="fill" size={16} />
+            <span className="sr">{error}</span>
+          </span>
+        )}
       </span>
       <Pop.Portal>
         <Pop.Content

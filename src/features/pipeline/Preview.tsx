@@ -5,7 +5,7 @@ import { type Focus, pipeInputValues, pipeSources, stepId, stageId } from '../..
 import { firstDay, stepRange, rolesOf } from '../../domain/pipeline'
 import { addDays, range } from '../../domain/utils'
 import { Description } from '../../components/Description'
-import { Graph } from '../../components/Network'
+import { PipeGraph } from './PipeGraph'
 import { Person, Button, Modal } from '../../components/ui'
 import { displayField } from '../../domain/fields'
 
@@ -182,15 +182,7 @@ export function Preview({
             ))}
           </>
         )}
-        {task?.workflow && (
-          <div className="bp-graph">
-            <Graph
-              nodes={task.workflow.map((n) => ({ ...n, label: n.name }))}
-              onSelect={select}
-              selected={pick}
-            />
-          </div>
-        )}
+        {task?.workflow && <PipeGraph nodes={task.workflow} onSelect={select} selected={pick} />}
         {work && (
           <div className="col g4">
             <strong>

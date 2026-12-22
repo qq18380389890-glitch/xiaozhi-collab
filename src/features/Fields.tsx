@@ -378,6 +378,7 @@ export function FieldDefinition({
             <>
               <MultiSelect
                 label="指定组"
+                tags={1}
                 searchable
                 options={scopes}
                 values={s.groups}
@@ -396,7 +397,7 @@ export function FieldDefinition({
                   tabIndex={0}
                   aria-label="显示所有成员说明"
                   data-tip-side="bottom"
-                  data-tip="所选组的人员将优先显示，仍可选择项目内的其他成员"
+                  data-tip={'所选组的人员将作为推荐优先展示\n仍可选择其他项目成员'}
                 />
               </Check>
             </>
@@ -565,7 +566,7 @@ function FieldDrawer({ value, close }: { value: Config; close: () => void }) {
   return (
     <Modal
       drawer
-      width={532}
+      width={530}
       title={
         creating ? (
           '新建字段'

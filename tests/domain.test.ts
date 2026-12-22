@@ -574,3 +574,27 @@ describe('任务模版发布和表单快照', () => {
     expect(find(step(step(workspace, id!, '启动'), id!, '完成任务'), id).status).toBe('已完成')
   })
 })
+it('任务集首屏按依赖图汇总，解绑独立任务只改变分母和计划工时', () => {
+  const w = seed(day)
+  const parent = find(w, 'T101365')
+  const children = w.items.filter((x) => x.parent === parent.id)
+  expect(children).toHaveLength(5)
+  expect(progress(parent)).toBe(40)
+  expect(parent.actual).toBe(children.reduce((sum, i) => sum + i.actual, 0))
+  expect(parent.planned).toBe(children.reduce((sum, i) => sum + i.planned, 0))
+  const branch = find(w, 'T101364')
+  expect(children.filter((x) => branch.predecessors?.includes(x.id))).toHaveLength(2)
+  const next = run(w, {
+    type: 'bind',
+    id: parent.id,
+    ids: ['T101362'],
+    relation: '子任务',
+    remove: true,
+  })
+  expect(find(next, parent.id)).toMatchObject({
+    childProgress: 50,
+    actual: parent.actual,
+    planned: parent.planned - find(w, 'T101362').planned,
+  })
+  expect(find(next, 'T101364').predecessors).toEqual(branch.predecessors)
+})

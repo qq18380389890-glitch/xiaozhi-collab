@@ -157,3 +157,16 @@ describe('管线实例', () => {
     )
   })
 })
+it('联调验收示例包含五项有效引用，删除上游时只清理对应表单', () => {
+  const p = plan()
+  const getReview = (value: typeof p) => value.steps.find((s) => s.id === 'step13')!
+  expect(blueprintProblems(make(), p, { template: true })).toEqual([])
+  const step = getReview(p)
+  expect(step.inputs).toHaveLength(5)
+  expect(step.workflow?.filter((n) => n.source)).toHaveLength(4)
+  expect(step.workflow?.at(-1)?.after).toEqual(step.workflow?.slice(0, 4).map((n) => n.id))
+  expect(step.outputs?.map((f) => f.required)).toEqual([true, true, false])
+  const next = dropNode(p, { kind: 'step', index: 7 })
+  expect(getReview(next).inputs).toEqual(step.inputs?.filter((ref) => ref.node !== 'step7'))
+  expect(blueprintProblems(make(), next, { template: true })).toEqual([])
+})

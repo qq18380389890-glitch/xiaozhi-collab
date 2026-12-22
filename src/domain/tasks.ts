@@ -1,6 +1,5 @@
 import type { ChildDraft, ChildPlan, Config, Issue, IssueDraft, TaskMode, Workspace } from './types'
 import { customFields, initialValues, valuesError } from './fields'
-import { ended, isSet } from './utils'
 import { makeTickets, standardSteps } from './seed'
 import { toTickets } from './workflow'
 
@@ -65,21 +64,22 @@ export function defaultPM(w: Workspace, t?: Config) {
   return t?.task?.pms?.find((id) => w.members.some((m) => m.id === id && !m.removed))
 }
 
-export function childError(
+export function childIssues(
   w: Workspace,
   r: ChildDraft,
   creating: boolean,
   inherited?: ChildDraft['fields'],
 ) {
+  const errors: Partial<Record<'template' | 'owner' | 'pm' | 'version' | 'fields', string>> = {}
   const t = taskTemplates(w).find((x) => x.id === r.template)
-  if (!t) return '子任务类型已被删除或停用'
-  if (modeOf(t) === '任务集') return '子任务类型已改为任务集'
-  if ([r.owner, r.pm].some((id) => id && !w.members.some((m) => m.id === id && !m.removed)))
-    return '选择成员已离职'
+  if (!t) errors.template = '子任务类型已被删除或停用'
+  else if (modeOf(t) === '任务集') errors.template = '子任务类型已改为任务集'
+  for (const key of ['owner', 'pm'] as const)
+    if (r[key] && !w.members.some((m) => m.id === r[key] && !m.removed)) errors[key] = '选择成员已离职'
   if (r.version && !w.versions.some((v) => v.id === r.version && !v.lockIn && v.status !== '已完成'))
-    return '子任务版本不可移入'
-  if (creating || r.fields)
-    return valuesError(
+    errors.version = '子任务版本不可移入'
+  if (t && !errors.template && (creating || r.fields)) {
+    const invalid = valuesError(
       w,
       '任务',
       { ...taskValues(w, t, inherited), ...r.fields },
@@ -88,7 +88,12 @@ export function childError(
       !creating,
       t.task?.form,
     )
-  return ''
+    if (invalid) errors.fields = invalid
+  }
+  return errors
+}
+export function childError(...args: Parameters<typeof childIssues>) {
+  return Object.values(childIssues(...args))[0] || ''
 }
 export function childIssue(
   w: Workspace,
@@ -120,37 +125,4 @@ export function childIssue(
     attachments: [],
     fields: { ...taskValues(w, t, parent.fields), ...r.fields },
   }
-}
-// Old sets with independent work orders retain their recorded hours.
-export function rollUpSets(w: Workspace) {
-  const counted = new Set<string>()
-  function sum(i: Issue) {
-    if (counted.has(i.id)) return
-    if (i.mode === '美术资产任务') {
-      const exec = i.tickets.find((t) => !t.check)
-      if (exec) {
-        i.planned = exec.planned
-        i.actual = exec.actual
-        if (!exec.unscheduled) {
-          i.start = exec.start
-          i.end = exec.end
-        }
-      }
-    }
-    if (!isSet(i) || i.tickets.length) return
-    counted.add(i.id)
-    const kids = w.items.filter((x) => x.parent === i.id)
-    kids.forEach(sum)
-    if (!ended(i) && i.rules?.syncChildren && kids.length) {
-      i.start = kids.map((k) => k.start).sort()[0]
-      i.end = kids
-        .map((k) => k.end)
-        .sort()
-        .at(-1)!
-    }
-    i.actual = kids.reduce((s, x) => s + x.actual, 0)
-    i.planned = kids.reduce((s, x) => s + x.planned, 0)
-    i.childProgress = kids.length ? Math.round((100 * kids.filter(ended).length) / kids.length) : 0
-  }
-  w.items.forEach(sum)
 }

@@ -457,7 +457,7 @@
 }
 .rule-page {
   max-width: 674px;
-  padding: 32px 20px 40px 110px;
+  padding: 30px 18px 18px 108px;
   margin: auto;
 }
 .rule-head {
@@ -465,7 +465,7 @@
   gap: 10px;
   align-items: center;
   position: relative;
-  margin: 20px 0 16px;
+  margin: 16px 0;
 }
 .rule-head:first-child {
   margin-top: 0;
@@ -489,6 +489,19 @@
 }
 .rule-line {
   margin: 0 0 16px;
+}
+.rule-line:last-child {
+  margin-bottom: 0;
+}
+.rule-line .check {
+  white-space: normal;
+  line-height: 22px;
+  display: flex;
+  align-items: flex-start;
+  width: fit-content;
+}
+.rule-line .check input {
+  margin-top: 4px;
 }
 .rule-line p {
   margin: 4px 0 0 21px;
@@ -699,9 +712,70 @@
 .form-properties .compact-definition .radio-group:not(.radio-vertical) {
   column-gap: clamp(14px, 18cqw, 34px);
 }
+.form-properties .pick-trigger:disabled + .pick-tags :is(.pick-chip, .chip) {
+  background: #d0d2da;
+  color: #fff;
+  border-color: #d0d2da;
+}
 .form-properties .compact-definition .check > svg {
   color: var(--muted);
 }
 .form-properties .compact-definition .check > svg:is(:hover, :focus-visible) {
   color: var(--blue);
+}
+/* At 1060px the first five columns fit before the fixed action column. */
+@media (min-width: 931px) and (max-width: 1380px) {
+  .studio-children {
+    --plan-type: clamp(140px, calc(20vw - 72px), 190px);
+    --plan-title: clamp(225px, calc(18vw + 34px), 268px);
+    --plan-after: clamp(140px, calc(31vw - 189px), 222px);
+    --plan-owner: clamp(163px, calc(20vw - 49px), 214px);
+  }
+  .studio-children .plan-table {
+    scroll-padding-inline-end: 0;
+  }
+  .studio-children .plan-table th .check {
+    gap: 6px;
+  }
+  .studio-children .plan-table td:nth-child(3) .row:has(> span) {
+    gap: 10px;
+  }
+  .studio-children .plan-table .pick-trigger {
+    padding-inline: 10px;
+  }
+  .studio-children .plan-table .pick-trigger[aria-invalid='true'] {
+    padding-inline: 8px;
+  }
+  .studio-children .plan-table .pick-trigger .ell {
+    min-width: 0;
+  }
+  .studio-children .plan-table .pick-warning {
+    margin-right: 3px;
+  }
+  .studio-children .plan-add {
+    padding-inline: 4px;
+  }
+}
+@media (min-width: 931px) and (max-height: 749px) {
+  .studio-children .plan-editor {
+    gap: 10px;
+  }
+  .studio-children .plan-table th {
+    padding-block: 8px;
+    line-height: 20px;
+  }
+  .studio-children .plan-table th .check {
+    height: 20px;
+    margin-top: 2px;
+  }
+  .studio-children .plan-add {
+    height: 26px;
+  }
+  .studio-children .plan-table {
+    scrollbar-width: thin;
+  }
+}
+.delete-row-menu .btn-danger:not(:hover) {
+  background: #fc2046;
+  border-color: #fc2046;
 }

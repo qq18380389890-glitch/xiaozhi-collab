@@ -292,7 +292,7 @@ function Rules({
         {rule(
           'startAt',
           '任务到达计划启动时间时自动启动',
-          '当任务配置了计划排期，且满足启动条件时，系统会在到期后的首次数据更新时启动任务。',
+          '满足启动条件的任务，在计划时间到达后首次更新数据时自动启动。',
           r.startAt && (
             <div className="rule-time row">
               <span>当天</span>
@@ -369,6 +369,7 @@ export function TaskTemplate({ value, close }: { value: Config; close: () => voi
   const [flow, open] = useState(false)
   const patch = (p: Partial<TaskSpec>) => change({ ...c, task: { ...t, ...p } })
   const rows = children?.rows || []
+  const dependencyError = group && graphError(rows)
   const errors = [
     !c.name.trim()
       ? '请输入名称'
@@ -383,7 +384,7 @@ export function TaskTemplate({ value, close }: { value: Config; close: () => voi
             : '',
     definitionProblems(w, form, '任务')[0],
     group
-      ? graphError(rows) || rows.map((row) => childError(w, row, false)).find(Boolean)
+      ? dependencyError || rows.map((row) => childError(w, row, false)).find(Boolean)
       : workflowIssues(w, steps, form, art)[0]?.message,
     '',
   ]
@@ -407,6 +408,7 @@ export function TaskTemplate({ value, close }: { value: Config; close: () => voi
       studio={studio}
       save={publish}
       bodyClass={step === 2 ? 'arrangement' : ''}
+      validateCurrent={step === 2}
     >
       {step === 0 && (
         <TemplateBasics
@@ -452,8 +454,8 @@ export function TaskTemplate({ value, close }: { value: Config; close: () => voi
               </button>
             ))}
           </div>
-          {errors[2] && (
-            <span role="alert" className="red">
+          {errors[2] && !dependencyError && (
+            <span role="alert" className={group ? 'sr' : 'red'}>
               {errors[2]}
             </span>
           )}

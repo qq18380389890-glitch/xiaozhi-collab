@@ -215,14 +215,68 @@
   margin-top: 16px;
   overflow: auto;
   border: 1px solid var(--pipe-border);
+  cursor: grab;
+  touch-action: pan-x pan-y;
+  user-select: none;
 }
-.bp-graph .flow-center {
-  height: 100%;
-  display: grid;
-  place-items: center;
+.bp-graph:active {
+  cursor: grabbing;
 }
-.bp-graph .node-graph button {
+.bp-graph-canvas {
+  position: relative;
+  margin: auto;
+  top: max(0px, calc((100% - var(--graph-height)) / 2));
   font-size: 12px;
+}
+.bp-graph-canvas svg {
+  position: absolute;
+  inset: 0;
+  stroke: #c9ccd5;
+  fill: none;
+}
+.bp-graph-canvas > :is(button, span) {
+  position: absolute;
+  display: block;
+  background: white;
+  border: 1px solid var(--pipe-border);
+  border-radius: 14px;
+  box-shadow: 0 3px 8px #25345b0a;
+  height: 28px;
+  line-height: 26px;
+  text-align: left;
+  padding: 0 11px;
+  white-space: nowrap;
+  font-size: inherit;
+}
+.bp-graph-canvas > button:hover,
+.bp-graph-canvas > button[aria-pressed='true'] {
+  background: #f5f9ff;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.bp-graph-canvas > :is(button, span)::before,
+.bp-graph-canvas > :is(button, span)::after {
+  content: '';
+  position: absolute;
+  background: #d5dae3;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid white;
+  top: 10px;
+}
+.bp-graph-canvas > :is(button, span)::before {
+  left: -4px;
+}
+.bp-graph-canvas > :is(button, span)::after {
+  right: -4px;
+}
+.bp-graph-canvas > span:first-of-type::before,
+.bp-graph-canvas > span:last-of-type::after {
+  display: none;
+}
+.bp-graph-canvas .ell {
+  display: block;
 }
 .pipe-refs {
   min-width: 0;

@@ -7,7 +7,7 @@ import {
   type FieldValues,
   type Priority,
 } from '../domain/types'
-import { taskTemplates, modeOf, childTitle, childError, graphError } from '../domain/tasks'
+import { taskTemplates, modeOf, childTitle, childIssues, graphError } from '../domain/tasks'
 import { customFields, fieldError, spec } from '../domain/fields'
 import { who } from '../domain/utils'
 import { DependencyMap } from './Network'
@@ -157,6 +157,7 @@ export function ChildPlanEditor({
     [adding, show] = useState(false),
     [query, search] = useState('')
   const list = useRef<HTMLDivElement>(null)
+  const [showGraph, toggleGraph] = useState(() => window.innerHeight >= 750)
   const { rows, prefix } = value
   const showPriority = !creating || rows.some((r) => r.priority != null)
   const update = (rows: ChildDraft[]) => set({ rows, prefix })
@@ -194,8 +195,8 @@ export function ChildPlanEditor({
     input?.scrollIntoView({ block: 'nearest', inline: 'center' })
     input?.focus({ preventScroll: true })
   }
-  const typeCell = (r: ChildDraft, j: number, err: string) => (
-    <td className={cx(err && 'child-error')}>
+  const typeCell = (r: ChildDraft, j: number, err?: string) => (
+    <td>
       <div className="row g4">
         <Select
           label={'子任务类型 ' + (j + 1)}
@@ -203,13 +204,22 @@ export function ChildPlanEditor({
           searchable
           value={r.template}
           onChange={(template) => patch(r.id, { template, fields: undefined })}
-          options={options}
+          error={err}
+          options={
+            err
+              ? [
+                  {
+                    value: r.template,
+                    label:
+                      w.configs.find((t) => t.category === '任务模版管理' && t.id === r.template)
+                        ?.name || '已删除',
+                    disabled: true,
+                  },
+                  ...options,
+                ]
+              : options
+          }
         />
-        {err && (
-          <button className="red" data-tip={err} aria-label={err} onClick={() => edit(r.id)}>
-            <I.WarningCircle weight="fill" size={16} />
-          </button>
-        )}
       </div>
     </td>
   )
@@ -218,10 +228,21 @@ export function ChildPlanEditor({
       {!creating && (
         <span className="row g4">
           <I.Info size={16} className="muted" />
-          此处配置的子任务可在创建任务集时同步生成（可选择只生成部分）
+          <span>此处配置的子任务可在创建任务集时同步生成（可选择只生成部分）</span>
+          {!!rows.length && (
+            <button
+              type="button"
+              className="push blue row g4 plan-map-toggle"
+              aria-expanded={showGraph}
+              onClick={() => toggleGraph(!showGraph)}
+            >
+              {showGraph ? '收起依赖图' : '展开依赖图'}
+              <I.CaretDown size={13} />
+            </button>
+          )}
         </span>
       )}
-      {!!rows.length && (
+      {!!rows.length && (creating || showGraph) && (
         <>
           <DependencyMap nodes={nodes} onSelect={focusRow} draft />
           {!!standalone.length && (
@@ -265,17 +286,17 @@ export function ChildPlanEditor({
           <thead>
             <tr>
               <th style={{ width: 60 }}>序号</th>
-              <th style={{ width: creating ? 215 : 190 }}>
+              <th style={{ width: creating ? 215 : 'var(--plan-type, 190px)' }}>
                 任务类型 <span className="red">*</span>
               </th>
-              <th style={{ width: 268 }}>
+              <th style={{ width: 'var(--plan-title, 268px)' }}>
                 任务名
                 <Check checked={prefix} onChange={(prefix) => set({ rows, prefix })}>
                   默认添加任务集名作为前缀
                 </Check>
               </th>
-              {!creating && <th style={{ width: 222 }}>前置任务依赖</th>}
-              <th style={{ width: 214 }}>负责人</th>
+              {!creating && <th style={{ width: 'var(--plan-after, 222px)' }}>前置任务依赖</th>}
+              <th style={{ width: 'var(--plan-owner, 214px)' }}>负责人</th>
               <th style={{ width: 214 }}>责任PM</th>
               {showPriority && <th style={{ width: 196 }}>优先级</th>}
               <th style={{ width: creating ? 190 : 156 }}>所属版本</th>
@@ -314,7 +335,7 @@ export function ChildPlanEditor({
             )}
             {rows.map((r, j) => {
               const ref = nodes[j].label
-              const err = childError(w, r, creating, fields)
+              const errors = childIssues(w, r, creating, fields)
               const deps = (
                 <td>
                   <MultiSelect
@@ -349,6 +370,7 @@ export function ChildPlanEditor({
                     </button>
                     <MemberSelect
                       value={r[k] || ''}
+                      error={errors[k]}
                       label={'子任务' + (k === 'pm' ? '责任PM' : '负责人') + ' ' + (j + 1)}
                       all={inherit ? '继承 · ' + who(w, inherit) : '继承任务集'}
                       onChange={(id) => patch(r.id, { [k]: id || undefined })}
@@ -364,7 +386,7 @@ export function ChildPlanEditor({
                       {j + 1}
                     </div>
                   </td>
-                  {typeCell(r, j, err)}
+                  {typeCell(r, j, errors.template)}
                   <td>
                     <div className="row g4">
                       {prefix && <span>任务集名+</span>}
@@ -416,6 +438,7 @@ export function ChildPlanEditor({
                       <Select
                         label={'子任务所属版本 ' + (j + 1)}
                         value={r.version ?? 'inherit'}
+                        error={errors.version}
                         minWidth={180}
                         options={[
                           { label: '继承任务集', value: 'inherit' },
@@ -435,7 +458,21 @@ export function ChildPlanEditor({
                   {creating && deps}
                   <td>
                     <div className="row">
-                      <Button small variant="link" onClick={() => edit(r.id)}>
+                      <Button
+                        small
+                        variant="link"
+                        disabled={!!errors.template}
+                        data-tip={errors.fields || errors.template}
+                        onClick={() => edit(r.id)}
+                      >
+                        {errors.fields && (
+                          <I.WarningCircle
+                            size={16}
+                            weight="fill"
+                            className="red"
+                            aria-label={errors.fields}
+                          />
+                        )}
                         配置自定义字段
                       </Button>
                       <RowDelete name={ref} onDelete={() => remove(r.id)} />
@@ -479,7 +516,8 @@ export function ChildPlanEditor({
             </>
           }
         >
-          <Button variant="link" disabled={rows.length >= 32} icon={I.PlusCircle}>
+          <Button className="plan-add" variant="link" disabled={rows.length >= 32}>
+            <I.PlusCircle size={16} weight="fill" />
             添加子任务
           </Button>
         </Popover>

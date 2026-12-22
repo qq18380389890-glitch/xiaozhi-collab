@@ -22,7 +22,7 @@ import { defaultNodes, definitionProblems, workflowIssues } from '../../domain/w
 import { rolesOf } from '../../domain/pipeline'
 import { Field, Input, Button, Select, Modal, Person, MemberSelect } from '../../components/ui'
 import { Editor } from '../../components/Description'
-import { Graph } from '../../components/Network'
+import { PipeGraph } from './PipeGraph'
 import { FlowEditor } from '../FlowEditor'
 import { PipeOutputs, PipeSection, References } from './PipeFields'
 import { Blueprint, type Editing } from './Blueprint'
@@ -331,12 +331,7 @@ function NodeEditor({ value: p, focus, save, remove, close }: EditProps) {
                           编辑
                         </Button>
                       </div>
-                      <div className="bp-graph with-scroll">
-                        <Graph
-                          nodes={workNodes.map((v) => ({ ...v, label: v.name }))}
-                          onSelect={() => show(true)}
-                        />
-                      </div>
+                      <PipeGraph nodes={workNodes} onSelect={() => show(true)} />
                     </div>
                   </PipeSection>
                 )}

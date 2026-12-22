@@ -1,4 +1,5 @@
-import type { Issue } from './types'
+import type { Issue, Workspace } from './types'
+import { ended, isSet } from './utils'
 
 export type TaskLine = {
   i: Issue
@@ -44,4 +45,38 @@ export function taskTree(items: Issue[], sources: Issue[], closed: (id: string) 
   }
   roots.forEach((item) => visit(item, 0))
   return rows
+}
+
+// Old sets with independent work orders retain their recorded hours.
+export function rollUpSets(w: Workspace) {
+  const counted = new Set<string>()
+  function sum(i: Issue) {
+    if (counted.has(i.id)) return
+    if (i.mode === '美术资产任务') {
+      const exec = i.tickets.find((t) => !t.check)
+      if (exec) {
+        i.planned = exec.planned
+        i.actual = exec.actual
+        if (!exec.unscheduled) {
+          i.start = exec.start
+          i.end = exec.end
+        }
+      }
+    }
+    if (!isSet(i) || i.tickets.length) return
+    counted.add(i.id)
+    const kids = w.items.filter((x) => x.parent === i.id)
+    kids.forEach(sum)
+    if (!ended(i) && i.rules?.syncChildren && kids.length) {
+      i.start = kids.map((k) => k.start).sort()[0]
+      i.end = kids
+        .map((k) => k.end)
+        .sort()
+        .at(-1)!
+    }
+    i.actual = kids.reduce((s, x) => s + x.actual, 0)
+    i.planned = kids.reduce((s, x) => s + x.planned, 0)
+    i.childProgress = kids.length ? Math.round((100 * kids.filter(ended).length) / kids.length) : 0
+  }
+  w.items.forEach(sum)
 }

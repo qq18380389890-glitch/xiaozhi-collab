@@ -140,6 +140,7 @@
   "src/features/pipeline/Library.tsx",
   "src/features/pipeline/NodeEditor.tsx",
   "src/features/pipeline/PipeFields.tsx",
+  "src/features/pipeline/PipeGraph.tsx",
   "src/features/pipeline/Preview.tsx",
   "src/features/pipeline/Template.tsx",
   "src/icons.ts",

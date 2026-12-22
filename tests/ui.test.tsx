@@ -10,6 +10,11 @@ import { app, useApp } from '../src/store'
 import { request } from '../src/services/api'
 import { clearFiles, getFile, saveFile, validateFile } from '../src/services/files'
 import { FilePreview } from '../src/components/Files'
+import { TaskTemplate } from '../src/features/TaskTemplate'
+import { ChildPlanEditor } from '../src/components/ChildPlanEditor'
+import { PipeGraph } from '../src/features/pipeline/PipeGraph'
+import { templatePipeline, seed } from '../src/domain/seed'
+import { FieldDefinition, blankField } from '../src/features/Fields'
 
 const initial = useApp.getInitialState()
 const user = () => userEvent.setup()
@@ -647,4 +652,99 @@ it('非固定列可用键盘调整到 86 像素，恢复后保持选择与筛选
   expect(width).toHaveAttribute('aria-valuenow', '120')
   expect(screen.getByLabelText('选择 T101368')).toBeChecked()
   expect(screen.getByText('共 2 条任务数据，8 条工单数据')).toBeInTheDocument()
+})
+it('管线预览保持四行并行工单、汇合和键盘可选状态', async () => {
+  const nodes = templatePipeline().steps.find((s) => s.id === 'step13')!.workflow!
+  const select = vi.fn()
+  render(<PipeGraph nodes={nodes} selected={nodes[2].id} onSelect={select} />)
+  const area = screen.getByRole('region', { name: '工作流程预览' })
+  const cards = within(area).getAllByRole('button')
+  expect(cards.map((b) => b.style.top)).toEqual(['12px', '64px', '116px', '168px', '90px'])
+  expect(
+    parseInt(cards[4].style.left) - parseInt(cards[0].style.left) - parseInt(cards[0].style.width),
+  ).toBe(48)
+  expect(cards[2]).toHaveAttribute('aria-pressed', 'true')
+  cards[4].focus()
+  await user().keyboard('{Enter}')
+  expect(select).toHaveBeenCalledWith(nodes[4].id)
+})
+it('指定组只露出一个标签和余数，查看只读字段时仍保留选中值', () => {
+  useApp.setState({ data: seed() })
+  const f = blankField('任务', '人员单选')
+  f.name = '人员选择'
+  f.field!.groups = ['group:设计组', 'group:前端组', 'team:产品策划']
+  f.field!.showAll = true
+  const write = vi.fn()
+  const view = render(<FieldDefinition field={f} write={write} />)
+  expect(screen.getByText('+2')).toBeVisible()
+  expect(screen.getAllByRole('button', { name: /^移除/ })).toHaveLength(1)
+  view.rerender(<FieldDefinition compact disabled field={f} write={write} />)
+  expect(screen.getByRole('combobox', { name: '指定组' })).toBeDisabled()
+  expect(screen.getByRole('radio', { name: '指定组' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: '是否显示所有成员' })).toBeChecked()
+  expect(screen.queryByRole('button', { name: /^移除/ })).toBeNull()
+  expect(write).not.toHaveBeenCalled()
+})
+it('子任务分别标出停用类型、离开项目的成员及锁定版本，收起依赖图后保留编辑状态', async () => {
+  const w = seed()
+  w.members.find((m) => m.id === 'u2')!.removed = true
+  w.configs.find((t) => t.id === 'a1')!.active = false
+  useApp.setState({ data: w })
+  const rows = [
+    { id: 'dep1', name: '资源制作', template: 'a1', after: [], owner: 'u2' },
+    {
+      id: 'dep2',
+      name: '走查',
+      template: 'a0',
+      after: ['dep1'],
+      pm: 'u2',
+      version: w.versions.find((v) => v.lockIn)!.id,
+    },
+    { id: 'dep3', name: '验收', template: 'a2', after: ['dep2'] },
+  ]
+  render(<ChildPlanEditor value={{ prefix: true, rows }} set={vi.fn()} />)
+  const box = (name: string) => screen.getByRole('combobox', { name })
+  expect(box('子任务类型 1')).toHaveAccessibleDescription('子任务类型已被删除或停用')
+  expect(box('子任务负责人 1')).toHaveAccessibleDescription('选择成员已离职')
+  expect(box('子任务责任PM 2')).toHaveAccessibleDescription('选择成员已离职')
+  expect(box('子任务所属版本 2')).toHaveAccessibleDescription('子任务版本不可移入')
+  expect(box('子任务类型 2')).not.toHaveAttribute('aria-invalid')
+  expect(box('子任务类型 3')).toHaveAccessibleDescription('子任务类型已改为任务集')
+  const toggle = screen.getByRole('button', { name: /[收展].依赖图/ })
+  const u = user()
+  if (toggle.getAttribute('aria-expanded') === 'true') await u.click(toggle)
+  expect(screen.queryByRole('region', { name: '子任务依赖图' })).toBeNull()
+  await u.click(toggle)
+  expect(screen.getByRole('region', { name: '子任务依赖图' })).toBeVisible()
+  expect(box('子任务负责人 1')).toHaveAttribute('aria-invalid', 'true')
+})
+it('任务集在当前编排步骤标出失效类型，选回有效类型后自行解除', async () => {
+  const w = seed()
+  const value = w.configs.find((entry) => entry.id === 'a2')!
+  const draft = {
+    ...value,
+    task: {
+      ...value.task,
+      mode: '任务集' as const,
+      children: {
+        prefix: true,
+        rows: [{ id: 'check-row', name: '示例任务', template: 'a1', after: [] }],
+      },
+    },
+  }
+  w.configs.find((entry) => entry.id === 'a1')!.active = false
+  useApp.setState({ data: w })
+  sessionStorage.clear()
+  render(<TaskTemplate value={draft} close={vi.fn()} />)
+  const u = user()
+  const step = screen.getByRole('button', { name: '03 任务编排' })
+  await u.click(step)
+  expect(step).toHaveAccessibleDescription('子任务类型已被删除或停用')
+  const picker = screen.getByRole('combobox', { name: '子任务类型 1' })
+  await u.click(picker)
+  expect(screen.getByRole('option', { name: '美术资产任务' })).toHaveAttribute('aria-disabled', 'true')
+  await u.click(screen.getByRole('option', { name: '标准任务' }))
+  expect(picker).not.toHaveAttribute('aria-invalid')
+  expect(step).not.toHaveAttribute('aria-description')
+  sessionStorage.clear()
 })

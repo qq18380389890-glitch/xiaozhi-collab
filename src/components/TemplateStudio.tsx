@@ -175,6 +175,7 @@ export function TemplateStudio({
   save,
   children,
   bodyClass,
+  validateCurrent = false,
   notice,
 }: {
   title: string
@@ -185,6 +186,7 @@ export function TemplateStudio({
   children: ReactNode
   notice?: ReactNode
   bodyClass?: string
+  validateCurrent?: boolean
 }) {
   const { step, navigate, leave, visited, attempt, pending, recent, dialogs } = studio
   if (studio.restoring) return dialogs
@@ -202,12 +204,15 @@ export function TemplateStudio({
         </div>
         <nav aria-label="编辑步骤" className="studio-nav">
           {tabs.map((label, j) => {
-            const error = (attempt || !!notice || (visited.includes(j) && step !== j)) && errors[j]
+            const error =
+              (attempt || !!notice || (visited.includes(j) && (step !== j || validateCurrent))) &&
+              errors[j]
             return (
               <button
                 key={label}
                 className={cx('row', step === j && 'selected', error && 'bad')}
                 aria-current={step === j ? 'step' : undefined}
+                aria-description={error || undefined}
                 onClick={(e) => {
                   navigate(j)
                   e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })

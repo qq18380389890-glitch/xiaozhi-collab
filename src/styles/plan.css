@@ -138,7 +138,23 @@
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
-.plan-table .child-error .pick-trigger {
+.plan-map-toggle {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.plan-map-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.plan-table .select-wrap:has(.pick-warning) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.plan-table .pick-warning {
+  display: flex;
+  flex: none;
+}
+.plan-table .pick-trigger[aria-invalid='true'] {
   border-color: var(--danger);
 }
 .add-child-menu.popover,

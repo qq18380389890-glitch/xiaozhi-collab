@@ -1,3 +1,4 @@
+import { rollUpSets } from './taskTree'
 import { commentExamples } from './examples'
 import { defaultReport } from './versions'
 import type {
@@ -39,6 +40,36 @@ const form = (id: string, name: string, target: '任务' | '工单'): FormDef =>
   required: false,
   field: { target, kind: '单行文本' },
 })
+function reviewConfig() {
+  const checks = ['布局与间距', '组件与状态', '流程与反馈', '窄屏适配']
+  const workflow = [...checks, '汇总评审意见'].map((name, j) => ({
+    id: 'review' + j,
+    name,
+    source: j < checks.length,
+    sink: j === checks.length,
+    planned: j === checks.length ? 2 : 1.5,
+    after: j === checks.length ? checks.map((_, index) => 'review' + index) : [],
+    check: j === checks.length,
+  }))
+  const checked = form('reviewed', '已核对原稿', '任务')
+  checked.field = { target: '任务', kind: 'CheckBox', defaultValue: '0' }
+  checked.required = true
+  return {
+    inputs: [
+      { node: 'step0', field: 'brief' },
+      { node: 'step0', field: 'scope' },
+      { node: 'stage0', field: 'decision' },
+      { node: 'step7', field: 'artboard' },
+      { node: 'step9', field: 'preview' },
+    ],
+    workflow,
+    outputs: [
+      checked,
+      { ...form('notes', '验收意见', '任务'), required: true },
+      form('record', '走查记录链接', '任务'),
+    ],
+  }
+}
 export function templatePipeline(art = false): Pipeline {
   const stages = ['需求确认', '方案设计', '制作与开发', '联调验收', '上线发布'].map((name, s) => ({
     name,
@@ -96,6 +127,9 @@ export function templatePipeline(art = false): Pipeline {
             ],
           }
         : {}),
+      ...(!art && k === 7 ? { outputs: [form('artboard', '交互稿链接', '任务')] } : {}),
+      ...(!art && k === 9 ? { outputs: [form('preview', '体验地址', '任务')] } : {}),
+      ...(!art && k === 13 ? reviewConfig() : {}),
       name,
       role,
       stage,
@@ -314,9 +348,9 @@ export function seed(anchor = today()): Workspace {
     '排期拖动时自动校验时间冲突',
     '工单批量提醒与进度回显',
     '工时填报 · 新增工时能力',
-    '版本管理 · 版本列表',
-    '修复文件预览在小屏下的遮挡',
-    '配置角色权限与成员分组',
+    '工时填报 · 表单与校验',
+    '工时填报 · 联调验收',
+    '工时填报 · 成员权限核对',
     '版本封版后提交分支选择',
     '工单进度与里程碑联动',
     '任务流程图支持画布平移',
@@ -336,8 +370,8 @@ export function seed(anchor = today()): Workspace {
     '战斗特效素材入库',
     '新增多语言文案检查',
     '活动配置器可用性走查',
-    '项目筛选条件记忆',
-    '体验问题整理与复核',
+    '工时填报 · 交互走查',
+    '工时填报 · 接口约定',
   ]
   const owners = ['u2', 'u3', 'u5', 'u6', 'u4', 'u8', 'u7']
   const offsets = [
@@ -363,16 +397,17 @@ export function seed(anchor = today()): Workspace {
         version,
         following: [0, 1, 4, 11, 16, 23, 26].includes(j),
         type: j === 3 ? '任务集' : version === 'v2' ? '美术资产任务' : '标准任务',
-        parent: [4, 5].includes(j) ? 'T101365' : '',
+        parent: [4, 5, 6, 26, 27].includes(j) ? 'T101365' : '',
         finished: status === '已完成' ? d(Math.min(-1, offsets[j] + (j % 3 ? 2 : 5))) : undefined,
       },
     )
     if (j === 3) {
       t.tickets = []
       t.mode = '任务集'
-      t.planned = 64
-      t.actual = 0
-      t.childProgress = 0
+      t.start = d(-8)
+      t.end = d(7)
+      t.created = d(-9)
+      t.began = t.start
     }
     if (j === 2) {
       const [first, a, b, last] = t.tickets
@@ -484,7 +519,8 @@ export function seed(anchor = today()): Workspace {
     }
     if (j === 11 || j === 12) t.parent = 'T101360'
     if (j === 5) t.predecessors = ['T101364']
-    if (j === 4) t.predecessors = ['T101367']
+    // The two completed reviews converge on the form. Permissions stay outside the chain.
+    if (j === 4) t.predecessors = ['T101367', 'T101342', 'T101341']
     if (j === 1) t.tickets[1].requiredFields = ['qaText', 'qaDates', 'qaSummary', 'qaConfirm']
     if ([4, 5, 7, 22, 24].includes(j) && t.status === '待启动') t.tickets.at(-1)!.unscheduled = true
     if (t.type === '美术资产任务')
@@ -737,7 +773,7 @@ export function seed(anchor = today()): Workspace {
       required: false,
     },
   ]
-  return {
+  const workspace: Workspace = {
     rev: 0,
     nextId: 102400,
     items,
@@ -778,6 +814,47 @@ export function seed(anchor = today()): Workspace {
       访客: [permNames[0]],
     },
     logs: [
+      {
+        id: 'milestone-answer',
+        target: 'T101360',
+        actor: 'u1',
+        action: 'comment',
+        at: d(0) + 'T03:48:00Z',
+        replyTo: 'milestone-question',
+        text: '@陈屿 已核对，退回后保留已登记工时，进度按当前已完成的工单重新计算。',
+      },
+      {
+        id: 'milestone-question',
+        target: 'T101360',
+        actor: 'u2',
+        action: 'comment',
+        at: d(0) + 'T03:30:00Z',
+        text: '验收退回后，详情进度和版本里程碑需要同步回退吗？',
+      },
+      {
+        id: 'milestone-check',
+        target: 'T101360',
+        actor: 'u5',
+        action: 'update',
+        at: d(0) + 'T02:40:00Z',
+        text: '完成「测试用例评审」，已覆盖通过、退回与重新提交。',
+      },
+      {
+        id: 'milestone-ui',
+        target: 'T101360',
+        actor: 'u3',
+        action: 'update',
+        at: d(0) + 'T02:15:00Z',
+        text: '完成「交互走查」，已核对工作台和任务详情的进度显示。',
+      },
+      {
+        id: 'milestone-start',
+        target: 'T101360',
+        actor: 'u4',
+        action: 'update',
+        at: d(-1) + 'T08:20:00Z',
+        text: '确认进度口径，进入并行评审。',
+      },
       {
         id: 'r-comment',
         target: 'R10702',
@@ -887,4 +964,6 @@ export function seed(anchor = today()): Workspace {
       },
     ],
   }
+  rollUpSets(workspace)
+  return workspace
 }
