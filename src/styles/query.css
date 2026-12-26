@@ -202,10 +202,11 @@
   flex: 1;
   height: 100%;
   font-size: 12px;
+  text-align: center;
   border-radius: 5px;
 }
 .sort-dir button:hover {
-  color: var(--blue);
+  background: var(--soft);
 }
 .sort-dir [aria-pressed='true'] {
   background: var(--tag);

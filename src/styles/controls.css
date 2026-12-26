@@ -146,7 +146,15 @@
   color: var(--muted);
   font-size: 12px;
 }
-.pick-options > div:first-child .pick-label {
+.pick-summary .pick-row {
+  width: 100%;
+  text-align: left;
+}
+.people-options .pick-row {
+  min-height: 48px;
+  color: var(--ink);
+}
+.pick-options > [role='listbox']:first-child > div:first-child .pick-label {
   border-top: 0;
   margin-top: 0;
 }
@@ -476,6 +484,15 @@
 }
 .help-tip[data-side='bottom']:after {
   top: -4px;
+}
+.help-tip[data-side='right'] {
+  background: #131313;
+  font-size: 14px;
+  padding: 9px 14px;
+}
+.help-tip[data-side='right']:after {
+  top: calc(50% - 4px);
+  left: -4px;
 }
 .cal-edits .select-wrap {
   flex: 1;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type CSSProperties } from 'react'
 import { fileMark, formats, attachmentLimit } from '../domain/attachments'
 import type { Attachment } from '../domain/types'
 import { formatSize } from '../domain/utils'
@@ -322,6 +322,55 @@ function Thumbnail({ file }: { file: Attachment }) {
     )
   return url ? <img alt={file.name} src={url} onError={() => set('')} /> : <FileSymbol file={file} />
 }
+/** Keep horizontal overflow discoverable even on systems with overlay scrollbars. */
+function AttachmentScroller({
+  strip,
+  count,
+}: {
+  strip: RefObject<HTMLDivElement | null>
+  count: number
+}) {
+  const [max, extent] = useState(0)
+  const [position, move] = useState(0)
+  const [thumb, size] = useState(0)
+  useLayoutEffect(() => {
+    const node = strip.current
+    if (!node) return
+    const update = () => {
+      extent(node.scrollWidth - node.clientWidth)
+      size((node.clientWidth / Math.max(1, node.scrollWidth)) * 100)
+      move(Math.round(node.scrollLeft))
+    }
+    update()
+    const watcher = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+    watcher?.observe(node)
+    window.addEventListener('resize', update)
+    node.addEventListener('scroll', update)
+    return () => {
+      watcher?.disconnect()
+      window.removeEventListener('resize', update)
+      node.removeEventListener('scroll', update)
+    }
+  }, [count, strip])
+  if (max <= 0) return null
+  return (
+    <input
+      type="range"
+      className="attachment-scroller"
+      aria-label="横向浏览附件"
+      aria-valuetext={Math.round((position / max) * 100) + '%'}
+      style={{ '--thumb-size': thumb + '%' } as CSSProperties}
+      min={0}
+      max={max}
+      value={position}
+      onChange={(e) => {
+        if (strip.current) strip.current.scrollLeft = e.currentTarget.valueAsNumber
+        move(e.currentTarget.valueAsNumber)
+      }}
+    />
+  )
+}
+
 export function FileTiles({
   files,
   remove,
@@ -332,6 +381,7 @@ export function FileTiles({
   editing?: boolean
 }) {
   const [preview, open] = useState<Attachment>()
+  const strip = useRef<HTMLDivElement>(null)
   if (!files.length) return null
   async function save(file: Attachment) {
     const blob = await getFile(file.id).catch(() => undefined)
@@ -341,45 +391,54 @@ export function FileTiles({
     window.setTimeout(() => URL.revokeObjectURL(src), 1500)
   }
   return (
-    <div className={cx('file-tiles', editing && 'draft-tiles')}>
-      {files.map((f) => (
-        <div key={f.id} className="file-tile">
-          <button
-            className="tile-face center"
-            type="button"
-            aria-label={'查看附件 ' + f.name}
-            onClick={() => open(f)}
-            data-tip={editing ? f.name : undefined}
-          >
-            <Thumbnail file={f} />
-          </button>
-          {!editing && (
-            <span className="tile-shade center">
-              <span aria-hidden="true" className="tile-hint">
-                查看文件
+    <>
+      <div ref={strip} className={cx('file-tiles', editing && 'draft-tiles')}>
+        {files.map((f) => (
+          <div key={f.id} className="file-tile">
+            <button
+              className="tile-face center"
+              type="button"
+              aria-label={'查看附件 ' + f.name}
+              onClick={() => open(f)}
+              data-tip={editing ? f.name : undefined}
+            >
+              <Thumbnail file={f} />
+            </button>
+            {!editing && (
+              <span className="tile-shade center">
+                <span aria-hidden="true" className="tile-hint">
+                  查看文件
+                </span>
+                <button
+                  type="button"
+                  data-tip="下载文件"
+                  aria-label={'下载附件 ' + f.name}
+                  onClick={() => void save(f)}
+                >
+                  <I.DownloadSimple size={16} />
+                </button>
+                <small className="ell">{f.name}</small>
               </span>
-              <button
-                type="button"
-                data-tip="下载文件"
-                aria-label={'下载附件 ' + f.name}
-                onClick={() => void save(f)}
-              >
-                <I.DownloadSimple size={16} />
-              </button>
-              <small className="ell">{f.name}</small>
-            </span>
-          )}
-          {editing && (
-            <small className="ell" data-tip={f.name}>
-              {f.name}
-            </small>
-          )}
-          {remove && (
-            <IconButton icon={I.X} small label={'移除 ' + f.name} onClick={() => remove(f)} size={13} />
-          )}
-        </div>
-      ))}
+            )}
+            {editing && (
+              <small className="ell" data-tip={f.name}>
+                {f.name}
+              </small>
+            )}
+            {remove && (
+              <IconButton
+                icon={I.X}
+                small
+                label={'移除 ' + f.name}
+                onClick={() => remove(f)}
+                size={13}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      {editing && <AttachmentScroller strip={strip} count={files.length} />}
       {preview && <FilePreview file={preview} onClose={() => open(undefined)} />}
-    </div>
+    </>
   )
 }

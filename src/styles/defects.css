@@ -269,11 +269,7 @@
   padding: 12px;
 }
 .bug-content .description-field {
-  min-height: 144px;
-  border: 0;
-  background: var(--soft);
   margin-top: 6px;
-  padding: 12px;
 }
 .bug-activity {
   margin-top: 24px;

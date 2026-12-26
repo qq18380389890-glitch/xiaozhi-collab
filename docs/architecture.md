@@ -38,10 +38,12 @@
 
 ### 组件状态与联动
 
-- [单选和多选](../src/components/Picker.tsx)统一焦点、选中勾、搜索、无结果与收起。人员可按姓名或组查找。日期输入由[日期面板](../src/components/Dates.tsx)处理范围、快捷项和键盘切换。[人力筛选截图](screens/schedule-filter.jpg)
-- [工作流画布](../src/components/ProcessCanvas.tsx)把执行和审核节点连成有向图。节点顺序和引用通过稳定标识关联，保存时再次检查循环、失效引用和执行条件。任务集沿用同一套依赖检查，子任务可继承或覆盖责任 PM、负责人、优先级和版本。[配置输出](screens/flow.jpg) · [任务编排](screens/task-set.jpg)
+- [单选和多选](../src/components/Picker.tsx)统一焦点、选中勾、搜索、无结果与收起。人员条件支持跨业务组、用户组和项目成员选择。已选汇总按选择顺序显示，搜索时隐藏汇总，键盘导航只遍历候选。日期输入由[日期面板](../src/components/Dates.tsx)处理范围、快捷项和键盘切换。[人力筛选截图](screens/schedule-filter.jpg)
+- [工作流画布](../src/components/ProcessCanvas.tsx)把执行和审核节点连成有向图。拖线后保持当前连线与两端高亮。[路径计算](../src/domain/canvas.ts)优先直连，遇到中间卡片时尝试上下绕行。回环按边判断，节点自身缺少输入或输出时单独标红。节点顺序和引用通过稳定标识关联，保存时再次检查循环、失效引用和执行条件。任务集沿用同一套依赖检查，子任务可继承或覆盖责任 PM、负责人、优先级和版本。[配置输出](screens/flow.jpg) · [任务编排](screens/task-set.jpg)
 - [管线与任务层级](../src/domain/taskTree.ts)用于任务列表、版本任务与甘特图。按步骤实际下发的任务归组。仅有关联关系的记录保持原位置。分组进度表示已完成阶段数，分组标题不参与任务计数和批量变更。甘特图的细线按筛选命中的下发任务计算。
 - [表格列宽](../src/components/ColumnGrip.tsx)支持拖动普通列右边界、左右键调整、按住 Shift 微调，双击或按 Home 还原。宽度仅在当前表格内有效。最窄 86 px 的列只显示多选数量，编辑时展开至至少 280 px，屏幕不足时以可用宽度为准。[多选编辑示例](screens/inline-multi.jpg)
+- [工作流程](../src/components/Workflow.tsx)与表格共用工单草稿。新建标准任务时，悬停节点可插入、删除和恢复工单。保存时跳过已删除节点。带分支的模板按标识连接，插入时只移动源工单的出边，保留其余分支和字段引用。[依赖处理](../src/domain/graph.ts) · [回归用例](../tests/workflow.test.ts)
+- [评论](../src/components/Conversation.tsx)和[富文本描述](../src/components/Description.tsx)按浏览器的文本长度计数，分别限制为 200 和 2000。粘贴内容超限时保留选区前后的文字并提示。评论可附 6 个文件，事项可附 5 个，单个文件上限为 5 MiB。可拖动附件下方的滑块，也能聚焦后用 Home 和 End 定位两端。[接口验证](../server/validation.ts)
 - [自定义字段](../src/domain/fields.ts)同时作用于表单、表格和工单，缺失必填项时先补录再提交。人员字段可指定业务组或用户组。启用「是否显示所有成员」后组内成员优先，可选其他有效项目成员。关闭后只可选组内成员。
 - [视图](../src/features/Views.tsx)记录筛选、分组、排序及列配置。内置视图可复制，副本和自建视图可编辑名称、分组与可见范围。批量选择以当前视图中的可用项为范围。[预览两项三处变更](screens/matrix.jpg)
 - [版本模板](../src/features/Reports.tsx)从项目数据填充报告。可以预览、编辑、复制结果。报告按模板生成，没有调用外部大模型。

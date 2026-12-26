@@ -23,6 +23,7 @@ export function ProcessCanvas({
   selected,
   update,
   invalid,
+  loops,
   locked,
   remove,
   issue,
@@ -35,6 +36,7 @@ export function ProcessCanvas({
   selected: string
   update: (rows: WorkNode[]) => void
   invalid: Set<string>
+  loops: Map<string, Set<string>>
   locked: Set<string>
   remove: (id: string) => void
   issue?: Issue
@@ -46,15 +48,22 @@ export function ProcessCanvas({
   const area = useRef<HTMLDivElement>(null),
     plane = useRef<HTMLDivElement>(null)
   const [zoom, scale] = useState(1)
-  const [edge, choose] = useState<Line>()
-  const [menu, show] = useState<Position>()
+  const [selection, choose] = useState<Line>()
+  const [menu, show] = useState<Position & { node?: string }>()
   const [wire, link] = useState('')
   const [ghost, at] = useState<Position>()
   const drag = useRef<PointerDrag | undefined>(undefined)
   const space = useRef(false)
   const [offset, position] = useState<Position & { id: string }>()
-  const { boxes, lines, width, height } = layoutWorkflow(nodes)
-  if (offset) Object.assign(boxes.get(offset.id)!, offset)
+  const { boxes, lines, width, height } = layoutWorkflow(nodes, loops)
+  const edge = selected
+    ? undefined
+    : lines.find((l) => selection?.from === l.from && selection.to === l.to)
+  const names = new Map(nodes.map((n) => [n.id, n.name || '未命名工单']))
+  names.set(entry, '开始')
+  names.set(exit, '结束')
+  if (offset && boxes.has(offset.id)) Object.assign(boxes.get(offset.id)!, offset)
+  const cards = Array.from(boxes.values())
   const count = nodes.reduce((s, n) => s + (n.outputs?.length ?? 0), 0)
   const chosen = nodes.find((n) => n.id === selected)
   const defaultAnchor = chosen?.id ?? nodes.find((n) => n.sink)?.id ?? entry
@@ -82,10 +91,21 @@ export function ProcessCanvas({
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
     )
   }
-  function wireTo(to: string) {
-    if (!wire || locked.has(to)) return
-    if (to !== wire && to !== entry) update(changeWire(nodes, { from: wire, to }))
+  function selectLine(line: Line) {
     clear()
+    select('')
+    choose(line)
+  }
+  function wireTo(to: string, from = wire) {
+    if (!from) return
+    if (locked.has(to) || from === to || to === entry || (from === entry && to === exit)) {
+      clear()
+      return
+    }
+    const line = { from, to }
+    update(changeWire(nodes, line))
+    selectLine(line)
+    area.current?.focus({ preventScroll: true })
   }
   function erase() {
     if (edge && !locked.has(edge.to)) {
@@ -145,7 +165,7 @@ export function ProcessCanvas({
     if (op.wire) {
       const dest = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-block]')
         ?.dataset.block
-      if (dest && dest !== op.wire) wireTo(dest)
+      if (dest && dest !== op.wire) wireTo(dest, op.wire)
       else if (moved) clear()
       else at(undefined)
     } else {
@@ -217,7 +237,7 @@ export function ProcessCanvas({
         role="region"
         aria-label="流程编辑画布"
         tabIndex={0}
-        data-escape={wire || menu ? 'local' : undefined}
+        data-escape={wire || menu || edge ? 'local' : undefined}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && (menu || wire || edge)) {
             e.preventDefault()
@@ -243,14 +263,26 @@ export function ProcessCanvas({
           e.preventDefault()
           clear()
           const node = (e.target as HTMLElement).closest<HTMLElement>('[data-block]')?.dataset.block
-          if (node && nodes.some((n) => n.id === node)) {
-            select(node)
-            return
-          }
+          if (node && !nodes.some((n) => n.id === node)) return
+          select(node && e.currentTarget.clientWidth > 930 ? node : '')
           const rect = e.currentTarget.getBoundingClientRect()
+          const anchor = node && (e.target as Element).closest('[data-block]')?.getBoundingClientRect()
           show({
-            x: Math.max(4, Math.min(rect.width - 172, e.clientX - rect.x)),
-            y: Math.max(4, Math.min(rect.height - 95, e.clientY - rect.y)),
+            node,
+            x: Math.max(
+              4,
+              Math.min(
+                rect.width - (node ? 128 : 172),
+                (e.clientX || (anchor && anchor.right) || rect.x + 16) - rect.x,
+              ),
+            ),
+            y: Math.max(
+              4,
+              Math.min(
+                rect.height - (node ? 55 : 95),
+                (e.clientY || (anchor && anchor.top) || rect.y + 48) - rect.y,
+              ),
+            ),
           })
         }}
         onPointerDown={start}
@@ -290,25 +322,36 @@ export function ProcessCanvas({
                   const from = boxes.get(l.from)!,
                     to = boxes.get(l.to)!
                   const picked = edge?.from === l.from && edge.to === l.to
-                  const d = bend(from, to)
-                  const cycle = invalid.has(l.to) && invalid.has(l.from)
-                  const idx = picked ? 1 : cycle ? 2 : 0
+                  const d = bend(from, to, cards)
+                  const cycle = loops.get(l.from)?.has(l.to)
+                  const adjacent = selected === l.from || selected === l.to
+                  const idx = picked ? 1 : cycle ? 2 : adjacent ? 1 : 0
                   return (
                     <g
                       data-edge=""
                       key={l.from + '-' + l.to}
-                      className={cx('process-edge', picked && 'picked')}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={'连线 ' + names.get(l.from) + ' → ' + names.get(l.to)}
+                      aria-pressed={picked}
+                      className={cx('process-edge', picked && 'picked', cycle && 'cycle')}
                       onClick={() => {
-                        clear()
-                        choose(l)
-                        select('')
+                        selectLine(l)
+                        area.current?.focus({ preventScroll: true })
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          selectLine(l)
+                          area.current?.focus({ preventScroll: true })
+                        }
                       }}
                     >
                       <path
                         d={d}
                         fill="none"
                         stroke={['#a0a8bd', '#2878ff', '#fb344b'][idx]}
-                        strokeWidth={picked ? 2 : 1.5}
+                        strokeWidth={idx === 1 ? 2 : 1.5}
                         markerEnd={'url(#' + token + idx + ')'}
                       />
                       <path d={d} stroke="transparent" strokeWidth="15" fill="none" />
@@ -317,6 +360,7 @@ export function ProcessCanvas({
                 })}
                 {src && ghost && (
                   <path
+                    pointerEvents="none"
                     d={bend(src, { ...ghost, id: 'temp', w: 0, h: 0 })}
                     stroke="#2878ff"
                     strokeWidth="2"
@@ -325,9 +369,9 @@ export function ProcessCanvas({
                   />
                 )}
               </svg>
-              {Array.from(boxes.values()).map(({ x, y, id, w, h }) => {
+              {cards.map(({ x, y, id, w, h }) => {
                 const node = nodes.find((n) => n.id === id)
-                const label = node?.name || (id === entry ? '开始' : id === exit ? '结束' : '未命名工单')
+                const label = names.get(id)!
                 const bad = node
                   ? invalid.has(id)
                   : !nodes.some((n) => (id === entry ? n.source : n.sink))
@@ -342,6 +386,9 @@ export function ProcessCanvas({
                     className={cx(
                       'process-box',
                       id === selected && 'active',
+                      edge?.from === id && 'edge-source',
+                      edge?.to === id && 'edge-target',
+                      id === wire && 'wire-source',
                       bad && 'bad',
                       !node && 'endpoint',
                       blocked && 'fixed-node',
@@ -371,7 +418,7 @@ export function ProcessCanvas({
                       )}
                       <span className="ell">{label}</span>
                     </button>
-                    {node && id === selected && !blocked && (
+                    {node && id === selected && !blocked && !menu?.node && (
                       <button
                         className="process-remove"
                         aria-label="删除节点"
@@ -388,7 +435,10 @@ export function ProcessCanvas({
                         data-tip="拖动或点选连接到下一个节点"
                         aria-label={'从' + label + '连线'}
                         onClick={(e) => {
-                          if (!e.detail) link(wire === id ? '' : id)
+                          if (!e.detail) {
+                            clear()
+                            link(wire === id ? '' : id)
+                          }
                         }}
                       />
                     )}
@@ -408,19 +458,47 @@ export function ProcessCanvas({
         </div>
       </div>
       {menu && (
-        <div className="process-menu flyout" style={{ left: menu.x, top: menu.y }}>
-          {append(
-            undefined,
-            point({
-              x: menu.x + area.current!.getBoundingClientRect().left,
-              y: menu.y + area.current!.getBoundingClientRect().top,
-            }),
-          ).map(({ label, onClick, icon: Icon, disabled }) => (
-            <button key={label} className="menu-item" onClick={onClick} disabled={disabled}>
-              <Icon size={16} />
-              {label}
+        <div
+          className={cx('process-menu flyout', menu.node && 'node-menu')}
+          style={{ left: menu.x, top: menu.y }}
+          data-escape="local"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              clear()
+              area.current?.focus({ preventScroll: true })
+            }
+          }}
+        >
+          {menu.node ? (
+            <button
+              type="button"
+              className="menu-item"
+              autoFocus
+              disabled={locked.has(menu.node)}
+              onClick={() => {
+                if (!menu.node) return
+                remove(menu.node)
+                show(undefined)
+              }}
+            >
+              <I.Trash size={16} />
+              删除节点
             </button>
-          ))}
+          ) : (
+            append(
+              undefined,
+              point({
+                x: menu.x + area.current!.getBoundingClientRect().left,
+                y: menu.y + area.current!.getBoundingClientRect().top,
+              }),
+            ).map(({ label, onClick, icon: Icon, disabled }) => (
+              <button key={label} className="menu-item" onClick={onClick} disabled={disabled}>
+                <Icon size={16} />
+                {label}
+              </button>
+            ))
+          )}
         </div>
       )}
       <div className="row process-tools g4">

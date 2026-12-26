@@ -1,15 +1,35 @@
 import type { WorkNode } from './types'
+import { upstream } from './graph'
 export type Position = { x: number; y: number }
 export type Block = Position & { id: string; w: number; h: number }
 export type Line = { from: string; to: string }
 export const entry = '__start',
   exit = '__end'
-export function layoutWorkflow(nodes: WorkNode[]) {
+// An edge A → B belongs to a cycle precisely when B is also upstream of A.
+export function loopLinks(nodes: WorkNode[]) {
+  const loops = new Map<string, Set<string>>()
+  const ancestors = new Map(nodes.map((n) => [n.id, upstream(nodes, n.id)]))
+  for (const n of nodes) {
+    for (const from of n.after) {
+      if (from !== n.id && !ancestors.get(from)?.has(n.id)) continue
+      if (!loops.has(from)) loops.set(from, new Set())
+      loops.get(from)!.add(n.id)
+    }
+  }
+  return loops
+}
+export function layoutWorkflow(nodes: WorkNode[], loops = loopLinks(nodes)) {
+  // Draw return links without letting them swap the columns of the affected nodes.
+  const order = new Map(nodes.map((n, i) => [n.id, i]))
   const level = new Map<string, number>()
   const ranks = (n: WorkNode): number => {
     if (level.has(n.id)) return level.get(n.id)!
     level.set(n.id, 0)
-    const r = 1 + Math.max(-1, ...nodes.filter((p) => n.after.includes(p.id)).map(ranks))
+    const prior = nodes.filter(
+      (p) =>
+        n.after.includes(p.id) && !(loops.get(p.id)?.has(n.id) && order.get(p.id)! >= order.get(n.id)!),
+    )
+    const r = 1 + Math.max(-1, ...prior.map(ranks))
     level.set(n.id, r)
     return r
   }
@@ -43,16 +63,50 @@ export function layoutWorkflow(nodes: WorkNode[]) {
     height: Math.max(center * 2, ...Array.from(boxes.values()).map((b) => b.y + 96)),
   }
 }
-export function bend(a: Block, b: Block) {
+/** Prefer a short elbow. Detour around cards in intervening columns and on return paths. */
+export function bend(a: Block, b: Block, cards: Block[] = []) {
   const x = a.x + a.w,
     y = a.y + a.h / 2,
     toX = b.x - 2,
     toY = b.y + b.h / 2
-  if (toX <= x + 16) {
-    const top = Math.max(8, Math.min(a.y, b.y) - 28)
-    return 'M' + x + ' ' + y + 'h14V' + top + 'H' + (toX - 12) + 'V' + toY + 'H' + toX
+  const mid = (x + toX) / 2
+  const start = 'M' + x + ' ' + y
+  const across = (l: number, r: number, row: number) =>
+    cards.some(
+      (c) =>
+        Math.min(l, r) < c.x + c.w + 6 &&
+        Math.max(l, r) > c.x - 6 &&
+        row > c.y - 6 &&
+        row < c.y + c.h + 6,
+    )
+  const down = (col: number, top: number, bottom: number) =>
+    cards.some(
+      (c) =>
+        Math.min(top, bottom) < c.y + c.h + 6 &&
+        Math.max(top, bottom) > c.y - 6 &&
+        col > c.x - 6 &&
+        col < c.x + c.w + 6,
+    )
+  if (toX > x + 16 && !across(x + 8, mid, y) && !across(mid, toX - 8, toY) && !down(mid, y, toY)) {
+    return start + 'H' + mid + 'V' + toY + 'H' + toX
   }
-  return 'M' + x + ' ' + y + 'H' + (x + toX) / 2 + 'V' + toY + 'H' + toX
+  const left = x + 18,
+    right = toX - 18
+  const top = Math.min(a.y, b.y) - 28,
+    bottom = Math.max(a.y + a.h, b.y + b.h) + 28
+  const rows = new Set([top, bottom])
+  for (const c of cards) {
+    rows.add(c.y - 20)
+    rows.add(c.y + c.h + 20)
+  }
+  const cost = (v: number) => Math.abs(v - y) + Math.abs(v - toY)
+  const lane =
+    [...rows]
+      .filter((v) => v >= 8)
+      .sort((l, r) => cost(l) - cost(r))
+      .find((v) => !across(left, right, v) && !down(left, y, v) && !down(right, v, toY)) ??
+    Math.max(8, top)
+  return start + 'H' + left + 'V' + lane + 'H' + right + 'V' + toY + 'H' + toX
 }
 export function changeWire(nodes: WorkNode[], line: Line, remove = false) {
   const { from, to } = line

@@ -89,6 +89,21 @@ export function removeNode(nodes: WorkNode[], id: string) {
     }
   })
 }
+// Linear drafts use row order. In an explicit graph only the outgoing edges
+// of the chosen ticket move to the new one, preserving parallel inputs.
+export function insertTicketAfter(all: Ticket[], anchor: string, ticket: Ticket) {
+  const index = all.findIndex((t) => t.id === anchor)
+  if (index < 0) return all
+  const explicit = all.some((t) => t.after !== undefined)
+  const next = explicit
+    ? all.map((t) => ({
+        ...t,
+        after: priorIds(all, t).map((id) => (id === anchor ? ticket.id : id)),
+      }))
+    : [...all]
+  next.splice(index + 1, 0, explicit ? { ...ticket, after: [anchor] } : ticket)
+  return next
+}
 export function includedTickets(all: Ticket[], removed: string[]) {
   if (!all.some((t) => t.after !== undefined)) return all.filter((t) => !removed.includes(t.id))
   const nodes = removed.reduce(removeNode, asNodes(all))

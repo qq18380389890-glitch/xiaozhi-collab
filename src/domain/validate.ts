@@ -1,4 +1,4 @@
-import type { Issue, Workspace, Pipeline, Ticket } from './types'
+import { descriptionLimit, type Issue, type Workspace, type Pipeline, type Ticket } from './types'
 import { asNodes, graphError } from './graph'
 import { diffDays, isSet } from './utils'
 export class RuleError extends Error {}
@@ -49,6 +49,7 @@ export function checkTickets(ts: Ticket[]) {
 export function checkIssue(w: Workspace, i: Issue) {
   ensure(!i.unscheduled || i.kind === '缺陷', '仅缺陷可保留空排期')
   ensure(i.title.trim().length > 0 && i.title.length <= 120, '名称请填写 1 至 120 个字符')
+  ensure(i.description.length <= descriptionLimit, '描述不能超过 ' + descriptionLimit + ' 字')
   ensure(i.kind === '缺陷' || i.kind === '管线实例' || i.description.trim().length > 0, '请填写描述')
   ensure(
     i.start <= i.end && diffDays(i.end, i.start) <= 730,

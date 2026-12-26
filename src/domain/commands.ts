@@ -1,7 +1,7 @@
 import type { Command, Issue, IssueDraft, Result, Workspace, Log, Patch, Ticket } from './types'
 import { previewBatch } from './batch'
 import { freezeVersion, invalidVersion, projectMinute, synchronizeVersions } from './versions'
-import { me, permNames } from './types'
+import { commentTextLimit, me, permNames } from './types'
 import {
   directory,
   groupNames,
@@ -698,7 +698,7 @@ export function applyCommand(
     }
     case 'comment': {
       ensure(c.text.trim() || c.attachments?.length, '请输入评论或添加附件')
-      ensure(c.text.length <= 200, '评论最多 200 字')
+      ensure(c.text.length <= commentTextLimit, '评论最多 ' + commentTextLimit + ' 字')
       ensure(
         c.ids.length === 1 || !(c.attachments?.length || c.replyTo || c.work),
         '回复或附件只能关联一个事项',
@@ -728,7 +728,7 @@ export function applyCommand(
       else {
         const files = c.attachments ?? l.attachments
         ensure(c.text.trim() || files?.length, '请输入评论或添加附件')
-        ensure(c.text.length <= 200, '评论最多 200 字')
+        ensure(c.text.length <= commentTextLimit, '评论最多 ' + commentTextLimit + ' 字')
         Object.assign(l, { attachments: files, text: c.text.trim(), editedAt: at })
       }
       break

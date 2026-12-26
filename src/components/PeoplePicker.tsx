@@ -89,6 +89,7 @@ export function PeoplePicker({
       searchable
       minWidth={200}
       tags={tags}
+      selectedSummary={self && groups && !membersOnly}
       placeholder={placeholder}
     />
   )

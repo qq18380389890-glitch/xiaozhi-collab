@@ -11,7 +11,7 @@ import {
 } from '../domain/types'
 import { CustomField } from '../components/CustomField'
 import { customFields as activeFields, fieldError, initialValues, spec } from '../domain/fields'
-import { includedTickets } from '../domain/graph'
+import { includedTickets, insertTicketAfter } from '../domain/graph'
 import { makeTickets } from '../domain/seed'
 import {
   taskTemplates,
@@ -117,14 +117,26 @@ function Steps({
   add: () => Ticket
 }) {
   const [editor, open] = useState<Ticket>()
+  const [insertAfter, place] = useState('')
   const editable = !issue || issue.status === '待启动'
-  const active = includedTickets(
-    steps.map((r) => r.t),
-    steps.filter((r) => r.deleted).map((r) => r.t.id),
-  )
-  const shown = editable ? active : issue.tickets
+  const all = steps.map((r) => r.t)
+  const removed = new Set(steps.filter((r) => r.deleted).map((r) => r.t.id))
+  const count = all.length - removed.size
+  const shown = editable ? all : issue.tickets
   const isNew = editor && !shown.some((x) => x.id === editor.id)
-  const modify = (id: string) => open(shown.find((x) => x.id === id))
+  function modify(id: string) {
+    place('')
+    open(shown.find((x) => x.id === id))
+  }
+  function create(id = '') {
+    if (count >= 32) return
+    place(id)
+    open(add())
+  }
+  function toggle(id: string) {
+    if (removed.has(id) ? count >= 32 : count <= 1) return
+    change(steps.map((row) => (row.t.id === id ? { ...row, deleted: !row.deleted } : row)))
+  }
   function shift(j: number, dir: number) {
     const next = [...steps]
     ;[next[j], next[j + dir]] = [next[j + dir], next[j]]
@@ -132,7 +144,11 @@ function Steps({
   }
   return (
     <>
-      <Workflow tickets={shown} onSelect={modify} />
+      <Workflow
+        tickets={shown}
+        onSelect={modify}
+        draft={editable && !art ? { removed, toggle, insertAfter: create } : undefined}
+      />
       <div className="draft-table">
         <table>
           <thead>
@@ -184,11 +200,9 @@ function Steps({
                         )}
                         <Button
                           variant="link"
-                          disabled={!deleted && active.length === 1}
+                          disabled={deleted ? count >= 32 : count <= 1}
                           className={deleted ? '' : 'red'}
-                          onClick={() =>
-                            change(steps.map((r, k) => (k === j ? { ...r, deleted: !deleted } : r)))
-                          }
+                          onClick={() => toggle(t.id)}
                         >
                           {deleted ? '恢复' : '删除'}
                         </Button>
@@ -206,12 +220,7 @@ function Steps({
         </table>
       </div>
       {art ? null : editable ? (
-        <Button
-          variant="link"
-          icon={I.PlusCircle}
-          disabled={active.length >= 32}
-          onClick={() => open(add())}
-        >
+        <Button variant="link" icon={I.PlusCircle} disabled={count >= 32} onClick={() => create()}>
           添加工单
         </Button>
       ) : (
@@ -228,7 +237,12 @@ function Steps({
               if (await ticketChange(issue, t)) open(undefined)
               return
             }
-            change(isNew ? [...steps, { t }] : steps.map((r) => (r.t.id === t.id ? { t } : r)))
+            if (isNew && insertAfter) {
+              const next = insertTicketAfter(all, insertAfter, t)
+              change(next.map((step) => ({ t: step, deleted: removed.has(step.id) })))
+            } else {
+              change(isNew ? [...steps, { t }] : steps.map((r) => (r.t.id === t.id ? { t } : r)))
+            }
             open(undefined)
           }}
         />

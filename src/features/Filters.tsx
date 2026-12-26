@@ -454,7 +454,12 @@ export function SortBuilder({
       <div className="query-scroll">
         <h3>
           设置排序条件
-          <IconButton label="多条件时，根据条件顺序逐层排序" icon={I.Question} small />
+          <IconButton
+            data-tip-side="right"
+            label="多条件时，根据条件顺序逐层排序"
+            icon={I.Question}
+            small
+          />
         </h3>
         <div className="rule-lines" data-order-list>
           {rows.map((r, i) => {

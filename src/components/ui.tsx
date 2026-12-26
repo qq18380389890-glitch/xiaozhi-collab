@@ -5,6 +5,8 @@ import {
   type ReactNode,
   type ReactElement,
   type CSSProperties,
+  type ChangeEvent,
+  type ClipboardEvent,
   type InputHTMLAttributes,
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -82,11 +84,13 @@ export function Dropdown({
   children,
   items,
   align = 'start',
+  side,
   width,
 }: {
   children: ReactElement
   items: (MenuEntry | false | undefined | 'line')[]
   align?: 'start' | 'end' | 'center'
+  side?: 'top' | 'bottom'
   width?: number
 }) {
   return (
@@ -96,6 +100,7 @@ export function Dropdown({
         <Menu.Content
           className="flyout menu-content"
           align={align}
+          side={side}
           sideOffset={5}
           collisionPadding={9}
           style={{ minWidth: width }}
@@ -196,7 +201,7 @@ export function Modal({
           style={width ? ({ '--dialog-width': width + 'px' } as CSSProperties) : undefined}
           className={cx('dialog', drawer && 'drawer', className)}
           onEscapeKeyDown={(event) => {
-            if (event.target instanceof HTMLElement && event.target.closest('[data-escape="local"]'))
+            if (event.target instanceof Element && event.target.closest('[data-escape="local"]'))
               event.preventDefault()
           }}
           onOpenAutoFocus={(e) => {
@@ -497,6 +502,49 @@ export function Check({
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx('input', className)} {...props} />
 }
+
+// Keep the suffix after a replaced selection, even when a host ignores maxlength.
+export function limitedTextArea(
+  maxLength: number,
+  update: (value: string, caret: number) => void,
+  addFiles?: (files: FileList) => void,
+) {
+  function fit(el: HTMLTextAreaElement, before: string, inserted: string, after: string) {
+    const free = maxLength - before.length - after.length
+    const keep = inserted.slice(0, Math.max(0, free)).replace(/[\uD800-\uDBFF]$/, '')
+    const caret = before.length + keep.length
+    const value = before + keep + after
+    update(value, caret)
+    app().notify('最多 ' + maxLength + ' 字，超出部分未插入', 'info')
+    requestAnimationFrame(() => {
+      if (document.activeElement === el && el.value === value) el.setSelectionRange(caret, caret)
+    })
+  }
+  return {
+    maxLength,
+    onChange({ currentTarget: el }: ChangeEvent<HTMLTextAreaElement>) {
+      const { value, selectionStart } = el
+      if (value.length <= maxLength) return update(value, selectionStart)
+      const end = selectionStart >= value.length - maxLength ? selectionStart : value.length
+      fit(el, '', value.slice(0, end), value.slice(end))
+    },
+    onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+      if (addFiles && e.clipboardData.files?.length) {
+        e.preventDefault()
+        addFiles(e.clipboardData.files)
+        return
+      }
+      const el = e.currentTarget
+      const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
+      const before = el.value.slice(0, el.selectionStart)
+      const after = el.value.slice(el.selectionEnd)
+      if (before.length + text.length + after.length <= maxLength) return
+      e.preventDefault()
+      fit(el, before, text, after)
+    },
+  }
+}
+
 export function Tabs<T extends string>({
   items,
   value,

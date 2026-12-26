@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type WorkNode, type FormDef, type Issue } from '../domain/types'
-import { asNodes, removeNode, upstream } from '../domain/graph'
+import { asNodes, removeNode } from '../domain/graph'
+import { loopLinks } from '../domain/canvas'
 import { workflowIssues } from '../domain/workflow'
 import { useData, useApp, app } from '../store'
 import { Button, Modal, Confirm, IconButton, Popover, cx } from '../components/ui'
@@ -87,9 +88,10 @@ export function FlowEditor({
   const locked = new Set(issue?.tickets.filter((t) => t.began || t.finished).map((t) => t.id))
   const original = issue ? asNodes(issue.tickets) : []
   const invalid = new Set(problems.map((p) => p.id))
-  if (problems.some((p) => p.category === '构成回环'))
-    for (const n of nodes)
-      if (n.after.some((id) => upstream(nodes, id).has(n.id) || n.id === id)) invalid.add(n.id)
+  const loops = problems.some((p) => p.category === '构成回环')
+    ? loopLinks(nodes)
+    : new Map<string, Set<string>>()
+  for (const id of loops.keys()) invalid.add(id)
   const changed = JSON.stringify(initial) !== JSON.stringify(nodes)
   const node = nodes.find((n) => n.id === selected)
   function select(id: string) {
@@ -153,7 +155,9 @@ export function FlowEditor({
                         <button
                           key={k}
                           onClick={() => {
-                            if (p.id) select(p.id)
+                            const target =
+                              p.id || (p.category === '构成回环' && loops.keys().next().value)
+                            if (target) select(target)
                             show(false)
                           }}
                         >
@@ -188,6 +192,7 @@ export function FlowEditor({
           select={select}
           update={update}
           invalid={invalid}
+          loops={loops}
           locked={locked}
           remove={ask}
           issue={issue}

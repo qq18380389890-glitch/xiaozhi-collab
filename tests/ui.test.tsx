@@ -352,6 +352,36 @@ describe('自绘选择器与日历', () => {
     await u.click(screen.getByText('清空'))
     expect(setValues).toHaveBeenLastCalledWith([])
   })
+  it('人员筛选按选择顺序汇总跨组对象，搜索时仅显示候选且键盘可取消', async () => {
+    const { PeoplePicker } = await import('../src/components/PeoplePicker')
+    const u = user(),
+      setValues = vi.fn()
+    useApp.setState({ data: seed() })
+    render(
+      <PeoplePicker
+        self
+        label="负责人条件"
+        values={['group:设计组', 'team:体验设计', 'u2']}
+        setValues={setValues}
+      />,
+    )
+    await u.click(screen.getByRole('combobox', { name: '负责人条件' }))
+    const summary = within(screen.getByRole('group', { name: '已选项' }))
+    expect(summary.getAllByRole('button').map((el) => el.textContent)).toEqual([
+      '设计组',
+      '体验设计',
+      '陈屿',
+    ])
+    expect(screen.getByRole('option', { name: '陈屿' })).toHaveAttribute('aria-selected', 'true')
+    await u.click(summary.getByRole('button', { name: '移除已选 体验设计' }))
+    expect(setValues).toHaveBeenCalledWith(['group:设计组', 'u2'])
+    const search = screen.getByRole('searchbox')
+    expect(search).toHaveFocus()
+    await u.type(search, '陈屿')
+    expect(screen.queryByRole('group', { name: '已选项' })).not.toBeInTheDocument()
+    await u.keyboard('{Enter}')
+    expect(setValues).toHaveBeenLastCalledWith(['group:设计组', 'team:体验设计'])
+  })
   it('范围错误不会提交，支持跨月选取与回车确认', async () => {
     const { DateRange } = await import('../src/components/ui')
     const u = user(),
@@ -430,6 +460,166 @@ it('表格鼠标选值写入，单行文本 Esc 退出、回车保存，版本�
   expect(dialog.getByRole('button', { name: '确认' })).toBeDisabled()
   await u.click(dialog.getByRole('button', { name: '取消' }))
   expect(app().data?.items[0].version).toBe('v1')
+})
+it('图上插入、删除和恢复同步表格，保存时排除待删除工单', async () => {
+  const u = await openForm()
+  const form = within(screen.getByRole('dialog', { name: '新建任务' }))
+  const chart = within(form.getByRole('region', { name: '工作流程画布' }))
+  const act = (name: string) => u.click(chart.getByRole('button', { name }))
+  await act('在前端开发后添加工单')
+  const editor = within(await screen.findByRole('dialog', { name: '添加工单' }))
+  await u.type(editor.getByRole('textbox', { name: '工单名称' }), '变更核验')
+  await u.click(editor.getByRole('button', { name: '添加' }))
+  const row = () => within(form.getByRole('row', { name: /变更核验/ }))
+  await act('删除工单 变更核验')
+  expect(row().getByRole('button', { name: '变更核验' })).toBeDisabled()
+  await u.click(row().getByRole('button', { name: '恢复' }))
+  expect(chart.getByRole('button', { name: '删除工单 变更核验' })).toBeEnabled()
+  await act('删除工单 UI 验收')
+  await act('恢复工单 UI 验收')
+  await act('删除工单 发布就绪')
+  await u.type(form.getByLabelText('任务名称'), '测试工单草稿')
+  await u.type(form.getByLabelText('任务描述'), '核对编排')
+  await u.click(form.getByRole('button', { name: '确定' }))
+  await screen.findByRole('dialog', { name: /任务详情 T/ })
+  const { workspace } = await request()
+  expect(workspace.items[0].tickets.map((t) => t.name)).toEqual([
+    '前端开发',
+    '变更核验',
+    'UI 验收',
+    '上线校验',
+  ])
+  expect(screen.queryByRole('button', { name: '删除工单 变更核验' })).not.toBeInTheDocument()
+}, 15000)
+async function testCanvas() {
+  const { FlowEditor } = await import('../src/features/FlowEditor')
+  const source = {
+    id: 's',
+    name: '开发',
+    planned: 8,
+    check: false,
+    source: true,
+    sink: false,
+    after: [],
+  }
+  const target = {
+    id: 't',
+    name: '复核',
+    planned: 4,
+    check: true,
+    source: false,
+    sink: true,
+    after: ['s'],
+  }
+  const save = vi.fn(),
+    close = vi.fn()
+  useApp.setState({ data: seed() })
+  render(<FlowEditor value={[source, target]} save={save} close={close} />)
+  const region = screen.getByRole('region', { name: '流程编辑画布' })
+  const button = (name: string) => screen.getByRole('button', { name })
+  return { region, button, save, close, u: user() }
+}
+it('完成连线后保留选中与两端高亮，回路阻止保存，删线并重连端点后可提交', async () => {
+  const { region, button, save, close, u } = await testCanvas()
+  fireEvent.click(button('从复核连线'))
+  fireEvent.click(button('连接到开发'))
+  expect(button('连线 复核 → 开发')).toHaveAttribute('aria-pressed', 'true')
+  expect(button('选择节点 复核').parentElement).toHaveClass('edge-source')
+  expect(button('选择节点 开发').parentElement).toHaveClass('edge-target')
+  expect(button('连线 开发 → 复核')).toHaveClass('cycle')
+  expect(region).toHaveFocus()
+  await u.keyboard('{Escape}')
+  expect(button('连线 复核 → 开发')).toHaveAttribute('aria-pressed', 'false')
+  expect(close).not.toHaveBeenCalled()
+  await u.click(button('保存'))
+  expect(await screen.findByText('构成回环')).toBeInTheDocument()
+  expect(save).not.toHaveBeenCalled()
+  await u.keyboard('{Escape}')
+  await u.click(button('连线 复核 → 开发'))
+  await u.keyboard('{Delete}')
+  expect(screen.queryByRole('button', { name: '连线 复核 → 开发' })).not.toBeInTheDocument()
+  expect(button('连线 开发 → 复核')).not.toHaveClass('cycle')
+  fireEvent.click(button('从开始连线'))
+  fireEvent.click(button('连接到开发'))
+  fireEvent.click(button('从复核连线'))
+  fireEvent.click(button('连接到结束'))
+  await u.click(button('保存'))
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save.mock.calls[0][0].map((n: { after: string[] }) => n.after)).toEqual([[], ['s']])
+})
+it('画布右键可取消删除，确认删除后自动衔接前后工单', async () => {
+  const { button, u } = await testCanvas()
+  fireEvent.contextMenu(button('选择节点 复核'))
+  await u.click(button('删除节点'))
+  const modal = within(await screen.findByRole('dialog', { name: '删除节点' }))
+  await u.click(modal.getByRole('button', { name: '取消' }))
+  expect(button('连线 开发 → 复核')).toBeInTheDocument()
+  fireEvent.contextMenu(button('选择节点 复核'))
+  await u.click(button('删除节点'))
+  await u.click(button('确认'))
+  expect(screen.queryByRole('button', { name: '选择节点 复核' })).not.toBeInTheDocument()
+  expect(button('连线 开发 → 结束')).toBeInTheDocument()
+})
+it('评论粘贴只替换选区，超长时保留后文且不会拆开表情', async () => {
+  const u = user()
+  app().go('任务', { id: 'T32931' })
+  render(<App />)
+  const body = within(await screen.findByRole('dialog', { name: /任务详情 T32931/ }))
+  const input = body.getByRole<HTMLTextAreaElement>('textbox', { name: '输入评论' })
+  await u.click(input)
+  await u.type(input, '前待填后')
+  input.setSelectionRange(1, 3)
+  await u.paste('验'.repeat(197) + '🎨清单')
+  expect(input.value).toBe('前' + '验'.repeat(197) + '后')
+  expect(app().toast?.message).toContain('超出部分未插入')
+  await waitFor(() => expect(input.selectionStart).toBe(198))
+  await u.paste('收')
+  expect(input.value).toBe('前' + '验'.repeat(197) + '收后')
+  expect(body.getByText('200/200')).toBeInTheDocument()
+  await u.click(body.getByRole('button', { name: '提及成员' }))
+  expect(app().toast?.message).toBe('评论最多 200 字')
+  expect(input.value).toHaveLength(200)
+  await u.click(body.getByRole('button', { name: '发送' }))
+  await waitFor(() => expect(app().data!.logs[0].text).toBe('前' + '验'.repeat(197) + '收后'))
+})
+it('宿主未执行原生长度限制时，描述和评论也保持各自上限', async () => {
+  const u = user()
+  app().go('任务', { id: 'T32931' })
+  render(<App />)
+  const body = within(await screen.findByRole('dialog', { name: /任务详情 T32931/ }))
+  const comment = body.getByRole('textbox', { name: '输入评论' })
+  fireEvent.change(comment, { target: { value: '测'.repeat(208) } })
+  expect(comment).toHaveValue('测'.repeat(200))
+  expect(body.getByText('200/200')).toBeInTheDocument()
+  await u.click(body.getByRole('button', { name: '取消' }))
+  await u.click(body.getByRole('button', { name: '编辑任务描述' }))
+  const field = body.getByRole('textbox', { name: '编辑任务描述' })
+  fireEvent.change(field, { target: { value: '测'.repeat(2006) } })
+  expect(field).toHaveValue('测'.repeat(2000))
+  expect(body.getByText('2000/2000')).toBeInTheDocument()
+  await u.click(body.getByRole('button', { name: '加粗' }))
+  expect(field).toHaveValue('测'.repeat(2000))
+  expect(app().toast?.message).toContain('格式化后超出')
+})
+it('评论提人可键盘选取，Esc 只收起候选，未发出的内容不变', async () => {
+  const u = user()
+  app().go('任务', { id: 'T32931' })
+  render(<App />)
+  const body = within(await screen.findByRole('dialog', { name: /任务详情 T32931/ }))
+  const input = body.getByRole('textbox', { name: '输入评论' })
+  await u.type(input, '请 @')
+  const panel = body.getByRole('listbox', { name: '提及项目成员' })
+  expect(input).toHaveAttribute('aria-controls', panel.id)
+  await u.keyboard('{ArrowDown}')
+  const next = within(panel).getByRole('option', { name: '陈屿' })
+  expect(input).toHaveAttribute('aria-activedescendant', next.id)
+  await u.keyboard('{Enter}')
+  expect(input).toHaveValue('请 @陈屿 ')
+  await u.type(input, '@')
+  await u.keyboard('{Escape}')
+  expect(input).toHaveValue('请 @陈屿 @')
+  expect(body.queryByRole('listbox', { name: '提及项目成员' })).not.toBeInTheDocument()
+  expect(input).not.toHaveAttribute('aria-activedescendant')
 })
 it('全屏分栏中回复与提及成员，切回抽屉查看、编辑、删除评论', async () => {
   const u = user()

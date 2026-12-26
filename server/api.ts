@@ -1,4 +1,4 @@
-import type { Workspace } from '../src/domain/types'
+import { commentTextLimit, descriptionLimit, type Workspace } from '../src/domain/types'
 import { seed } from '../src/domain/seed'
 import { businessDay } from '../src/domain/utils'
 import { RuleError } from '../src/domain/validate'
@@ -65,6 +65,7 @@ export async function handleAPI(request: Request, store: Storage, ms = Date.now(
     if (!parsed.success) {
       const issue = parsed.error.issues[0]
       const key = String(issue.path.at(-1))
+      const limit = issue.code === 'too_big' ? issue.maximum : undefined
       const reason: Record<string, string> = {
         title: '名称请填写 1 至 120 个字符',
         name: '请填写有效名称',
@@ -73,9 +74,17 @@ export async function handleAPI(request: Request, store: Storage, ms = Date.now(
         hours: '请按 0.5 小时填写',
         end: '请填写有效的结束日期',
         start: '请填写有效的开始日期',
-        attachments: '单个附件最多 5 MB，最多可添加 5 个',
-        description: '描述不能超过 2000 字',
-        text: '请输入 1 至 2000 个字符',
+        attachments: limit
+          ? '最多可添加 ' + limit + ' 个附件'
+          : issue.code === 'custom'
+            ? issue.message
+            : '请检查附件列表',
+        bytes: '单个附件应大于 0 字节且不超过 5 MB',
+        description: '描述不能超过 ' + descriptionLimit + ' 字',
+        text:
+          limit === commentTextLimit
+            ? '评论最多 ' + commentTextLimit + ' 字'
+            : '请输入 1 至 ' + descriptionLimit + ' 个字符',
       }
       return respond(
         { message: reason[key] || '请检查输入内容和必填项', field: issue.path.join('.') },

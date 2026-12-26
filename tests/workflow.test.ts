@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand } from '../src/domain/commands'
+import { bend, changeWire, layoutWorkflow, loopLinks } from '../src/domain/canvas'
 import { seed } from '../src/domain/seed'
 import type { Command, IssueDraft, Workspace } from '../src/domain/types'
 import { current, ticketStatus } from '../src/domain/utils'
-import { asNodes, runnable, includedTickets } from '../src/domain/graph'
+import { asNodes, runnable, includedTickets, insertTicketAfter } from '../src/domain/graph'
 import { dropOutput, outputRows, setOutput, sortOutputs } from '../src/domain/workOutputs'
 import { workflowIssues, readRef } from '../src/domain/workflow'
 const at = '2026-12-16T10:00:00Z'
@@ -66,6 +67,52 @@ describe('工单编排与流转', () => {
     expect(get(run(w, { type: 'workflow', id, steps: nodes })).tickets[3].name).toBe('汇总检查')
     nodes[3].inputs = [{ node: nodes[3].id, field: 'output' }]
     expect(workflowIssues(w, nodes)[0].category).toBe('无效引用')
+  })
+  it('跨列依赖绕开中间卡片，新增回路只标出闭环边并保留节点顺序', () => {
+    const steps = ['起草', '验收', '发布', '校验'].map((name, i) => ({
+      name,
+      id: String(i),
+      source: i === 0,
+      sink: i === 3,
+      after: i ? [String(i - 1)] : [],
+      check: false,
+      planned: 1,
+    }))
+    const nodes = changeWire(steps, { from: '1', to: '3' })
+    const { boxes } = layoutWorkflow(nodes)
+    const cards = [...boxes.values()]
+    const direct = bend(boxes.get('1')!, boxes.get('2')!, cards)
+    const jump = bend(boxes.get('1')!, boxes.get('3')!, cards)
+    expect(direct.match(/V/g)).toHaveLength(1)
+    expect(jump.match(/V/g)).toHaveLength(2)
+    const lane = Number(jump.match(/V([\d.]+)/)?.[1])
+    const middle = boxes.get('2')!
+    expect(lane < middle.y || lane > middle.y + middle.h).toBe(true)
+    const cycle = changeWire(nodes, { from: '2', to: '1' })
+    expect(loopLinks(cycle)).toEqual(
+      new Map([
+        ['2', new Set(['1'])],
+        ['1', new Set(['2'])],
+      ]),
+    )
+    expect(layoutWorkflow(cycle).boxes).toEqual(boxes)
+    expect(changeWire(cycle, { from: '2', to: '1' }, true)).toEqual(nodes)
+  })
+  it('在一个分支插入工单不改动另一分支，移除后复原汇合关系与输入引用', () => {
+    const tickets = get(seed(at.slice(0, 10))).tickets
+    const [first, a, b, join] = tickets
+    const extra = { ...a, id: 'new-review', name: '验收补录', inputs: undefined }
+    const next = insertTicketAfter(tickets, a.id, extra)
+    expect(next.map((t) => t.id)).toEqual([first.id, a.id, extra.id, b.id, join.id])
+    expect(next[2].after).toEqual([a.id])
+    expect(next[3]).toEqual(b)
+    expect(next[4].after).toEqual([extra.id, b.id])
+    expect(next[4].inputs).toEqual(join.inputs)
+    const restored = includedTickets(next, [extra.id])
+    expect(restored).toEqual(tickets)
+    const fork = insertTicketAfter(tickets, first.id, extra)
+    expect(fork.slice(2, 4).map((t) => t.after)).toEqual([[extra.id], [extra.id]])
+    expect(fork[4]).toEqual(join)
   })
   it('复制任务重映射全部连线和输入引用，删除工单穿透前置依赖', () => {
     const w = seed(at.slice(0, 10)),

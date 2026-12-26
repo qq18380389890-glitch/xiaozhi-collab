@@ -1,9 +1,9 @@
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { app, useApp } from '../store'
 import { accept } from '../domain/attachments'
-import type { Issue } from '../domain/types'
+import { descriptionLimit, type Issue } from '../domain/types'
 import { FileList, FileTiles, useDraftFiles } from './Files'
-import { IconButton, cx, Button } from './ui'
+import { IconButton, cx, Button, limitedTextArea } from './ui'
 import * as I from '../icons'
 export function Description({ value }: { value: string }) {
   // A deliberately small Markdown subset rendered as text nodes, without injecting HTML.
@@ -74,7 +74,8 @@ export function Editor({
           .join('\n')
       : marker + part + marker
     const next = value.slice(0, start) + content + value.slice(b)
-    if (next.length > 2000) return
+    if (next.length > descriptionLimit)
+      return app().notify('格式化后超出 ' + descriptionLimit + ' 字，请减少内容', 'info')
     set(next)
     requestAnimationFrame(() => {
       el.focus()
@@ -95,14 +96,15 @@ export function Editor({
             ref={input}
             rows={Math.min(12, Math.max(3, Math.ceil(value.length / 56) + value.split('\n').length - 1))}
             aria-label={label}
-            maxLength={2000}
+            {...limitedTextArea(descriptionLimit, set)}
             value={value}
-            onChange={(e) => set(e.target.value)}
             placeholder={placeholder}
           />
         )}
       </div>
-      <small className="muted editor-count">{value.length}/2000</small>
+      <small className="muted editor-count">
+        {value.length}/{descriptionLimit}
+      </small>
       <div className="row g4">
         {!preview && (
           <>

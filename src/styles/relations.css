@@ -235,11 +235,62 @@
   color: white;
   background: #ff3354;
 }
-.node-wrap.draft-removed {
-  opacity: 0.65;
-}
 .node-wrap.draft-removed .flow-card {
   text-decoration: line-through;
+  opacity: 0.65;
+}
+.node-wrap:has(.draft-action):is(:hover, :focus-within, .draft-removed) .flow-card {
+  border-color: var(--blue);
+}
+.node-wrap > :is(.draft-action, .draft-insert) {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  color: white;
+}
+.draft-action {
+  width: 20px;
+  height: 20px;
+  right: -10px;
+  top: -10px;
+  background: var(--danger);
+}
+.node-wrap > .draft-action.restore {
+  background: var(--blue);
+}
+.draft-insert {
+  width: 14px;
+  height: 14px;
+  right: -7px;
+  top: calc(50% - 7px);
+  border: 1px solid var(--blue);
+  background: white;
+}
+.draft-insert::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+.draft-insert:is(:hover, :focus-visible) {
+  background: var(--blue);
+}
+.node-wrap:is(:hover, :focus-within, .draft-removed) > :is(.draft-insert, .draft-action):enabled {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .node-wrap > :is(.draft-insert, .draft-action):enabled {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .draft-insert {
+    background: var(--blue);
+  }
 }
 .state-legend {
   font-size: 12px;

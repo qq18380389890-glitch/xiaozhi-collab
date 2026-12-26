@@ -174,6 +174,7 @@ export function Graph({
           >
             <button
               type="button"
+              disabled={n.disabled}
               onClick={() => onSelect(n.id)}
               aria-pressed={selected === n.id}
               className={cx('flow-card', n.state && 'node-' + n.state)}

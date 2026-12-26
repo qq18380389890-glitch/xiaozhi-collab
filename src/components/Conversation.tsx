@@ -1,10 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import dayjs from 'dayjs'
-import { me, type Issue, type Log } from '../domain/types'
+import { commentTextLimit, me, type Issue, type Log } from '../domain/types'
 import { who } from '../domain/utils'
 import { app, useApp, useData } from '../store'
 import { accept, commentLimit } from '../domain/attachments'
-import { Avatar, Button, cx, Confirm, Dropdown, Empty, IconButton, Person, Select, Tabs } from './ui'
+import {
+  Avatar,
+  Button,
+  cx,
+  Confirm,
+  Dropdown,
+  Empty,
+  IconButton,
+  limitedTextArea,
+  Person,
+  Select,
+  Tabs,
+} from './ui'
 import { FileTiles, useDraftFiles } from './Files'
 import * as I from '../icons'
 const channels = ['全部动态', '评论留言', '操作日志'] as const
@@ -55,6 +67,7 @@ function Composer({
   const [mention, lookup] = useState<{ start: number; end: number; query: string }>(),
     [cursor, point] = useState(0)
   const files = useDraftFiles(initial?.attachments || [], commentLimit)
+  const listId = useId()
   const input = useRef<HTMLTextAreaElement>(null),
     picker = useRef<HTMLInputElement>(null),
     list = useRef<HTMLDivElement>(null)
@@ -70,6 +83,29 @@ function Composer({
   useEffect(() => {
     if (target) input.current?.focus()
   }, [target])
+  useLayoutEffect(() => {
+    const field = input.current,
+      panel = list.current,
+      box = panel?.parentElement
+    const scroller = field?.parentElement
+    if (!mention || !panel || !box || !field || !scroller) return
+    const align = () => {
+      const top = field.getBoundingClientRect().top
+      panel.style.bottom = Math.max(0, box.getBoundingClientRect().bottom - top + 3) + 'px'
+      panel.style.maxHeight = 'min(240px, 40vh, ' + Math.max(52, top - 12) + 'px)'
+    }
+    const watcher = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(align)
+    watcher?.observe(box)
+    watcher?.observe(field)
+    scroller.addEventListener('scroll', align)
+    window.addEventListener('resize', align)
+    align()
+    return () => {
+      watcher?.disconnect()
+      scroller.removeEventListener('scroll', align)
+      window.removeEventListener('resize', align)
+    }
+  }, [mention])
   useEffect(() => {
     if (mention) list.current?.children[cursor]?.scrollIntoView?.({ block: 'nearest' })
   }, [mention, cursor])
@@ -91,8 +127,8 @@ function Composer({
   })
   function insert(str: string, start: number, end: number) {
     const value = text.slice(0, start) + str + text.slice(end)
-    if (value.length > 200) {
-      app().notify('评论最多 200 字', 'info')
+    if (value.length > commentTextLimit) {
+      app().notify('评论最多 ' + commentTextLimit + ' 字', 'info')
       return
     }
     const pos = start + str.length
@@ -156,6 +192,8 @@ function Composer({
   const menu = (
     <Dropdown
       align={active ? 'start' : 'end'}
+      side="top"
+      width={112}
       items={[
         { label: '上传图片', icon: I.Image, onClick: () => upload(true) },
         { label: '上传附件', icon: I.Paperclip, onClick: () => upload() },
@@ -224,23 +262,23 @@ function Composer({
           <textarea
             data-escape={mention ? 'local' : undefined}
             aria-label="输入评论"
+            aria-autocomplete="list"
+            aria-controls={mention ? listId : undefined}
+            aria-activedescendant={mention && members[cursor] ? listId + '-' + cursor : undefined}
             ref={input}
-            rows={active ? Math.min(3, 1 + text.split('\n').length + Math.floor(text.length / 43)) : 1}
+            rows={active ? Math.min(3, text.split('\n').length + Math.floor(text.length / 43)) : 1}
             value={text}
-            maxLength={200}
+            {...limitedTextArea(commentTextLimit, update, add)}
             placeholder={target?.op === 'reply' ? '回复 ' + who(w, target.log.actor) : '请输入评论'}
-            onChange={(e) => update(e.target.value, e.target.selectionStart)}
             onKeyDown={keyboard}
             onFocus={() => activate(true)}
             onBlur={() => lookup(undefined)}
-            onPaste={(e) => {
-              if (e.clipboardData.files.length) {
-                e.preventDefault()
-                add(e.clipboardData.files)
-              }
-            }}
           />
-          {active && <small className="compose-count muted">{text.length}/200</small>}
+          {active && (
+            <small className="compose-count muted">
+              {text.length}/{commentTextLimit}
+            </small>
+          )}
         </div>
         {active ? (
           <div className="compose-actions row g4">
@@ -277,6 +315,7 @@ function Composer({
         {mention && (
           <div
             className="mention-list flyout"
+            id={listId}
             ref={list}
             role="listbox"
             aria-label="提及项目成员"
@@ -285,11 +324,15 @@ function Composer({
             {members.map((m, k) => (
               <button
                 key={m.id}
+                id={listId + '-' + k}
                 type="button"
                 className="row"
+                tabIndex={-1}
                 role="option"
                 aria-selected={cursor === k}
-                onMouseEnter={() => point(k)}
+                onPointerMove={(e) => {
+                  if (e.pointerType !== 'touch') point(k)
+                }}
                 onClick={() => choose(k)}
               >
                 <Avatar id={m.id} />

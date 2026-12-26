@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   kinds,
+  commentTextLimit,
+  descriptionLimit,
   priorities,
   roles,
   filterFields,
@@ -21,7 +23,7 @@ const id = z
   .max(72)
   .regex(/^[A-Za-z0-9_-]+$/)
 const optId = z.union([id, z.literal('')])
-const desc = z.string().trim().max(2000)
+const desc = z.string().trim().max(descriptionLimit)
 const date = z.iso.date()
 const hours = z.number().min(0).max(10000).multipleOf(0.5)
 const ids = z
@@ -408,7 +410,7 @@ const command: z.ZodType<Command> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('comment'),
     ids,
-    text: z.string().trim().max(200),
+    text: z.string().trim().max(commentTextLimit),
     attachments: commentAttachments.optional(),
     replyTo: id.optional(),
     work: id.optional(),
@@ -416,7 +418,7 @@ const command: z.ZodType<Command> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('reviseComment'),
     id,
-    text: z.string().trim().max(200),
+    text: z.string().trim().max(commentTextLimit),
     attachments: commentAttachments.optional(),
   }),
   z.object({ type: z.literal('removeComment'), id }),

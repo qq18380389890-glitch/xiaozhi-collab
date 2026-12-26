@@ -25,6 +25,7 @@ export function Workflow({
   onSelect,
   onEdit,
   top,
+  draft,
   full = false,
 }: {
   tickets: Ticket[]
@@ -33,6 +34,11 @@ export function Workflow({
   onSelect: (id: string) => void
   onEdit?: () => void
   top?: ReactNode
+  draft?: {
+    removed: Set<string>
+    toggle: (id: string) => void
+    insertAfter: (id: string) => void
+  }
   full?: boolean
 }) {
   const w = useData()
@@ -64,12 +70,46 @@ export function Workflow({
     return () => cancelAnimationFrame(timer)
   }, [zoom, selected, open, tickets.length, center])
   const detail = !!issue
+  const count = tickets.length - (draft?.removed.size ?? 0)
+  function tools(t: Ticket) {
+    if (!draft) return null
+    const removed = draft.removed.has(t.id)
+    const label = (removed ? '恢复工单 ' : '删除工单 ') + t.name
+    return (
+      <>
+        <button
+          type="button"
+          className={cx('draft-action', removed && 'restore')}
+          disabled={removed ? count >= 32 : count <= 1}
+          data-tip={label}
+          aria-label={label}
+          onClick={() => draft.toggle(t.id)}
+        >
+          {removed ? <I.ArrowCounterClockwise size={14} weight="bold" /> : <I.Trash size={14} />}
+        </button>
+        {!removed && (
+          <button
+            type="button"
+            className="draft-insert"
+            aria-label={'在' + t.name + '后添加工单'}
+            data-tip="在此节点后添加工单"
+            disabled={count >= 32}
+            onClick={() => draft.insertAfter(t.id)}
+          >
+            <I.Plus weight="bold" size={10} />
+          </button>
+        )}
+      </>
+    )
+  }
   const nodes = tickets.map((t) => ({
     id: t.id,
     label: t.name || '未命名工单',
     note: t.owner ? who(w, t.owner) : '无负责人',
     state: issue ? (t.returnedFrom ? '打回单' : ticketStatus(issue, t)) : '',
     check: t.check,
+    disabled: draft?.removed.has(t.id),
+    tools: tools(t),
     after: priorIds(tickets, t),
     flag: t.returnedFrom ? t.returns || 1 : 0,
     back: tickets.find((k) => k.returnedFrom === t.id && k !== t)?.id,
@@ -192,6 +232,7 @@ export function Workflow({
         <Modal className="flow-max" title="工作流程" onClose={() => max(false)}>
           <Workflow
             tickets={tickets}
+            draft={draft}
             issue={issue}
             selected={selected}
             onSelect={(id) => {

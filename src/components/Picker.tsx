@@ -33,6 +33,7 @@ type More = {
   setValues: (values: string[]) => void
   tags?: number
   endIcon?: ReactNode
+  selectedSummary?: boolean
 }
 const optionOf = (o: Option): Choice => (typeof o === 'string' ? { value: o, label: o } : o)
 const css = (...values: unknown[]) => values.filter(Boolean).join(' ')
@@ -82,7 +83,7 @@ function ChoiceField<T extends string>({
   function open(next: boolean) {
     if (!next && inline) onDismiss?.(false)
     search('')
-    point(next ? all.findIndex((o) => !o.disabled && checked(o)) : -1)
+    point(next && !more?.selectedSummary ? all.findIndex((o) => !o.disabled && checked(o)) : -1)
     toggle(next)
   }
   const select = (o: Choice) => {
@@ -266,49 +267,66 @@ function ChoiceField<T extends string>({
               )}
             </div>
           )}
-          <div
-            id={list}
-            className="pick-options"
-            role="listbox"
-            aria-label={label || '选项'}
-            aria-multiselectable={!!more}
-          >
-            {visible.map((o, k) => (
-              <div key={o.value + '-' + k} role="presentation">
-                {o.section && o.section !== visible[k - 1]?.section && (
-                  <div className="pick-label">{o.section}</div>
-                )}
-                <div
-                  id={list + '-' + k}
-                  role="option"
-                  aria-selected={checked(o)}
-                  aria-disabled={o.disabled || undefined}
-                  className={css('pick-row', current === k && 'pick-active')}
-                  data-tip={o.label}
-                  onPointerMove={(e) => {
-                    if (e.pointerType !== 'touch' && !o.disabled) point(k)
-                  }}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => select(o)}
-                >
-                  {inline ? (
-                    <span className="cell-tag">
-                      {o.icon}
-                      <span className={css('ell', o.badge)}>{o.label}</span>
-                    </span>
-                  ) : (
-                    <>
-                      {o.icon}
-                      <span className={css('ell', o.badge)}>{o.label}</span>
-                    </>
-                  )}
-                  {checked(o) && (
+          <div className={css('pick-options', more?.selectedSummary && 'people-options')}>
+            {more?.selectedSummary && !query.trim() && selected.length > 0 && (
+              <div className="pick-summary" role="group" aria-label="已选项">
+                {selected.map((o) => (
+                  <button
+                    type="button"
+                    key={o.value}
+                    className="pick-row"
+                    disabled={o.disabled}
+                    aria-label={'移除已选 ' + o.label}
+                    tabIndex={-1}
+                    data-tip={o.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => select(o)}
+                  >
+                    {o.icon}
+                    <span className="ell">{o.label}</span>
                     <I.Check size={17} className="push" color="var(--blue)" weight="bold" />
-                  )}
-                </div>
+                  </button>
+                ))}
               </div>
-            ))}
-            {!visible.length && <div className="pick-empty">暂无符合条件的选项</div>}
+            )}
+            <div id={list} role="listbox" aria-label={label || '选项'} aria-multiselectable={!!more}>
+              {visible.map((o, k) => (
+                <div key={o.value + '-' + k} role="presentation">
+                  {o.section && o.section !== visible[k - 1]?.section && (
+                    <div className="pick-label">{o.section}</div>
+                  )}
+                  <div
+                    id={list + '-' + k}
+                    role="option"
+                    aria-selected={checked(o)}
+                    aria-disabled={o.disabled || undefined}
+                    className={css('pick-row', current === k && 'pick-active')}
+                    data-tip={o.label}
+                    onPointerMove={(e) => {
+                      if (e.pointerType !== 'touch' && !o.disabled) point(k)
+                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => select(o)}
+                  >
+                    {inline ? (
+                      <span className="cell-tag">
+                        {o.icon}
+                        <span className={css('ell', o.badge)}>{o.label}</span>
+                      </span>
+                    ) : (
+                      <>
+                        {o.icon}
+                        <span className={css('ell', o.badge)}>{o.label}</span>
+                      </>
+                    )}
+                    {checked(o) && (
+                      <I.Check size={17} className="push" color="var(--blue)" weight="bold" />
+                    )}
+                  </div>
+                </div>
+              ))}
+              {!visible.length && <div className="pick-empty">暂无符合条件的选项</div>}
+            </div>
           </div>
           {more && (
             <div className="pick-foot">
@@ -336,10 +354,16 @@ export function MultiSelect({
   setValues,
   tags,
   endIcon,
+  selectedSummary,
   ...rest
 }: Omit<Choose<string>, 'value' | 'onChange'> & More) {
   return (
-    <ChoiceField {...rest} value="" onChange={() => {}} more={{ values, setValues, tags, endIcon }} />
+    <ChoiceField
+      {...rest}
+      value=""
+      onChange={() => {}}
+      more={{ values, setValues, tags, endIcon, selectedSummary }}
+    />
   )
 }
 

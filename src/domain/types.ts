@@ -1,4 +1,6 @@
 export const kinds = ['任务', '缺陷', '管线实例', '反馈'] as const
+export const commentTextLimit = 200
+export const descriptionLimit = 2000
 export type Kind = (typeof kinds)[number]
 export const priorities = ['P0', 'P1', 'P2', 'P3'] as const
 export type Priority = (typeof priorities)[number]

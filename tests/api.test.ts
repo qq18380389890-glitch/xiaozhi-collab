@@ -230,6 +230,32 @@ it('锁定中的版本只接受管理员逐项确认且有原因的调整，已�
   expect(updated.versions[0].lockOut).toBe(true)
   expect(updated.logs[0].text).toMatch(/确认锁定范围变更.*转入角色版本联调/)
 })
+it('超长评论、修改和附件错误返回对应的上限，不写入无效操作', async () => {
+  const text = '核'.repeat(201)
+  const cmd = { type: 'comment', ids: ['T32931'], text }
+  for (const payload of [cmd, { type: 'reviseComment', id: 'l2', text }]) {
+    const response = await send(payload)
+    expect(response.status).toBe(422)
+    expect(await response.json()).toMatchObject({ message: '评论最多 200 字', field: 'command.text' })
+  }
+  const attachments = Array.from({ length: 7 }, (_, i) => ({
+    id: 'demo' + i,
+    mime: 'text/plain',
+    name: i + '.txt',
+    bytes: 12,
+  }))
+  for (const [payload, count] of [
+    [{ ...cmd, text: '走查', attachments }, 6],
+    [{ type: 'patch', ids: ['T32931'], patch: { attachments } }, 5],
+  ] as const) {
+    const response = await send(payload)
+    expect(response.status).toBe(422)
+    expect(await response.json()).toMatchObject({ message: '最多可添加 ' + count + ' 个附件' })
+  }
+  expect((await read()).rev).toBe(0)
+  expect((await send({ ...cmd, text: text.slice(1) })).status).toBe(200)
+  expect((await read()).logs[0].text).toBe(text.slice(1))
+})
 it('评论与工单绑定，校验回复、附件和编辑权限', async () => {
   const work = (await read()).items.find((x) => x.id === 'T32931')!.tickets[1].id
   const image = { id: 'art', bytes: 1024, name: '标注.png', mime: 'image/png' }

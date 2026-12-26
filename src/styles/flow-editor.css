@@ -104,7 +104,7 @@
 .process-edge {
   cursor: pointer;
 }
-.process-edge:hover path:first-child {
+.process-edge:is(:hover, :focus-visible) path:first-child {
   stroke: #2878ff;
   stroke-width: 2px;
 }
@@ -183,6 +183,9 @@
   width: 160px;
   padding: 5px;
 }
+.process-menu.node-menu {
+  width: 116px;
+}
 .process-box {
   position: absolute;
 }
@@ -241,6 +244,10 @@
   background: #fff1f0;
   border-color: #ff8593;
 }
+.drawing-wire .process-box:not(.wire-source) .process-node {
+  opacity: 0.38;
+}
+.process-box:is(.edge-source, .edge-target, .wire-source) .process-node,
 .process-box.active .process-node,
 .process-box:hover .process-node {
   opacity: 1;
@@ -287,12 +294,25 @@
 .process-box:focus-within .port,
 .process-box.active .port,
 .port.from,
-.drawing-wire .port-in {
+.process-box.edge-source .port-out,
+.process-box.edge-target .port-in,
+.drawing-wire .process-box:not(.wire-source) .port-in {
   opacity: 1;
 }
+.process-box.edge-source .port-out,
+.process-box.edge-target .port-in,
 .port:hover,
+.port:focus-visible,
 .port.from {
   background: var(--blue);
+}
+.port-out:is(:hover, :focus-visible, .from)::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background:
+    linear-gradient(#fff, #fff) center / 100% 1.5px no-repeat,
+    linear-gradient(#fff, #fff) center / 1.5px 100% no-repeat;
 }
 .work-properties {
   padding-left: 20px;

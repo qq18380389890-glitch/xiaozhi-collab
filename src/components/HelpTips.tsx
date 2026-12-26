@@ -29,17 +29,24 @@ export default function HelpTips() {
         const r = trigger.getBoundingClientRect()
         el.firstElementChild!.textContent = tip
         el.hidden = false
+        el.style.left = '0px'
+        const wantsRight = trigger.dataset.tipSide === 'right'
+        el.dataset.side = wantsRight ? 'right' : 'top'
+        const right = wantsRight && r.right + el.offsetWidth + 16 <= window.innerWidth
+        if (!right) el.dataset.side = 'top'
         const h = el.offsetHeight,
           w = el.offsetWidth
         const below = trigger.dataset.tipSide === 'bottom' && r.bottom + h + 12 <= window.innerHeight
         const above = !below && r.top > h + 12
         const center = r.x + r.width / 2
-        const left = Math.max(8, Math.min(center - w / 2, window.innerWidth - w - 8))
-        const top = above ? r.top - h - 8 : r.bottom + 8
+        const left = right
+          ? r.right + 8
+          : Math.max(8, Math.min(center - w / 2, window.innerWidth - w - 8))
+        const top = right ? r.top + (r.height - h) / 2 : above ? r.top - h - 8 : r.bottom + 8
         el.style.left = left + 'px'
         el.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, top)) + 'px'
         el.style.setProperty('--tip-center', Math.max(6, Math.min(w - 6, center - left)) + 'px')
-        el.dataset.side = above ? 'top' : 'bottom'
+        el.dataset.side = right ? 'right' : above ? 'top' : 'bottom'
       }, 360)
     }
     function exit(e: Event) {
